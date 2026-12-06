@@ -16,9 +16,11 @@ import {
   profileFromApplication, isNycApplication, getApplication, addContactsToNycList,
   acceptedApplicationForContact, normalizeApplicationDelivery, normalizeContactDelivery, APPROVED_LIST_ID,
   listApplications, reviewFromApplication, setOneApplicationStatus, APPLICATION_STATUSES, NYC_HUB,
+  plainAnswer,
 } from '../utils/gomry.js';
 import { resolveProfilePhoto, photoUpdate } from '../utils/profilePhoto.js';
 import { sendMemberWelcome } from '../utils/memberWelcome.js';
+import { sendGroupInviteDm } from '../utils/whatsapp.js';
 import { sendEmail, sendEmailBatch, magicLinkHtml, campaignHtml, fillTemplate, SITE_URL } from '../utils/email.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
@@ -1041,16 +1043,34 @@ async function syncMemberFromApplication(application, { event = null, contact = 
   // Gomry acceptance is the whole approval now, so the member has no idea a
   // profile exists until we say so. Only on a genuine insert, and the helper
   // refuses anyone already emailed.
-  if (result.upsertedCount > 0) {
-    const profile = await CommunityProfile.findOne({ email })
-      .select('firstName lastName email claimEmailCount lastClaimEmailAt')
-      .lean();
-    if (profile) {
-      const outcome = await sendMemberWelcome({ profile, model: CommunityProfile });
-      console.log(`GomryWebhook: welcome email for ${email} -> ${outcome}`);
-    }
+  const profile = await CommunityProfile.findOne({ email })
+    .select('firstName lastName email claimEmailCount lastClaimEmailAt whatsappInviteSentAt')
+    .lean();
+  if (result.upsertedCount > 0 && profile) {
+    const outcome = await sendMemberWelcome({ profile, model: CommunityProfile });
+    console.log(`GomryWebhook: welcome email for ${email} -> ${outcome}`);
   }
 
+  // The direct add almost never passes (privacy settings), and WhatsApp
+  // itself falls back to DMing the invite link, so skip the add and DM the
+  // link straight away. Guarded by whatsappInviteSentAt because the contact
+  // webhook arrives in bursts and the admin panel also syncs inline. It runs
+  // for pre-existing profiles too, not just fresh inserts, so a seeded member
+  // who later gets accepted still gets the DM, and a failed send stays
+  // unstamped, so the next delivery retries it.
+  if (profile && !profile.whatsappInviteSentAt) {
+    const dm = await sendGroupInviteDm({
+      phone: plainAnswer(application, 'whatsapp'),
+      firstName: profile.firstName,
+    });
+    if (dm === 'sent') {
+      await CommunityProfile.updateOne(
+        { _id: profile._id },
+        { $set: { whatsappInviteSentAt: new Date() } },
+      );
+    }
+    console.log(`GomryWebhook: whatsapp invite DM for ${email} -> ${dm}`);
+  }
   // MCP-only and the one call that dies on a revoked token, so it goes last.
   if (application.contact_id) {
     try {
@@ -1096,12 +1116,14 @@ async function applyContactDelivery(payload, event) {
   // one thing worth taking from a repeat delivery is `img`: an approval made in
   // the admin panel creates the profile before Gomry has an avatar to send, so
   // this is where that photo finally arrives.
-  const known = await CommunityProfile.findOne({ gomryContactId: contactId }).select('_id profilePic').lean();
+  const known = await CommunityProfile.findOne({ gomryContactId: contactId }).select('_id profilePic whatsappInviteSentAt').lean();
   if (known) {
     if (!known.profilePic && typeof img === 'string' && img.startsWith('http')) {
       await CommunityProfile.updateOne({ _id: known._id }, { $set: { profilePic: img } });
     }
-    return null;
+    // A failed or skipped invite DM stays unstamped: fall through to the
+    // sync below, which retries it, instead of returning here.
+    if (known.whatsappInviteSentAt) return null;
   }
 
   const application = await acceptedApplicationForContact(contactId);
@@ -1308,7 +1330,7 @@ router.get('/admin', requireAdmin, async (req, res) => {
     // Full roster for the members dashboard + claim campaign. Small collection,
     // so we compute stats in JS from the same array (no extra round-trip).
     const members = await CommunityProfile.find({})
-      .select('firstName lastName email linkedIn status seeded claimed emailVerified memberNumber viewCount lastClaimEmailAt claimEmailCount createdAt')
+      .select('firstName lastName email linkedIn status seeded claimed emailVerified memberNumber viewCount lastClaimEmailAt claimEmailCount whatsappInviteSentAt createdAt')
       .sort({ createdAt: -1 })
       .lean();
 
@@ -1326,6 +1348,7 @@ router.get('/admin', requireAdmin, async (req, res) => {
       seeded: members.filter((m) => m.seeded).length,
       seededUnclaimed: members.filter((m) => m.seeded && !m.claimed).length,
       neverEmailed: members.filter((m) => !m.lastClaimEmailAt).length,
+      dmPending: members.filter((m) => m.status === 'approved' && !m.whatsappInviteSentAt).length,
       noPhoto: members.filter((m) => !m.hasPhoto).length,
       byStatus: members.reduce((acc, m) => { acc[m.status] = (acc[m.status] || 0) + 1; return acc; }, {}),
     };
