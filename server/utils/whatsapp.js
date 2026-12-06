@@ -28,22 +28,41 @@ const GROUP_INVITE_URL = process.env.WHATSAPP_GROUP_INVITE_URL
 
 const FETCH_TIMEOUT_MS = 15000;
 
-// Mirrors src/utils/clipboard.js toE164: keep digits and a leading +.
-const toE164 = (phone) => String(phone || '').replace(/[^\d+]/g, '');
+/**
+ * Normalise a free-text WhatsApp number for Evolution's sendText.
+ *
+ * Evolution takes the number in full international format, digits only — no
+ * `+`. So strip everything but digits, then require a plausible international
+ * length: 11–15 digits covers the club's population (US 11, Italy 12, most
+ * of Europe 11–13). A 10-digit string is almost certainly missing its country
+ * code, and prepending `1` would corrupt Italian mobiles, which are also 10
+ * digits — so it is rejected instead of sent somewhere wrong.
+ *
+ * Returns the digits, '' when there is no number at all, or null when the
+ * value is present but not a usable international number.
+ */
+export function normalizeNumber(phone) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.length < 11 || digits.length > 15) return null;
+  return digits;
+}
 
-const inviteText = (firstName) => `Ciao ${firstName || ''}! Benvenuto/a nell'Italian Tech Club NYC 🎉\n\nEntra nel gruppo WhatsApp della community qui: ${GROUP_INVITE_URL}`;
+const inviteText = (firstName) => `Ciao${firstName ? ` ${firstName}` : ''}! Benvenuto/a nell'Italian Tech Club NYC 🎉\n\nEntra nel gruppo WhatsApp della community qui: ${GROUP_INVITE_URL}`;
 
 /**
  * DM the group invite link to one accepted member.
  *
  * Returns 'sent', 'skipped-no-number' (no WhatsApp number on the
- * application), 'skipped-not-configured' (Evolution API env missing) or
- * 'failed'. Never throws: a WhatsApp problem must not undo a member's
- * profile or the approval that just happened.
+ * application), 'skipped-bad-number' (a number is there but not a usable
+ * international one — e.g. missing its country code), 'skipped-not-configured'
+ * (Evolution API env missing) or 'failed'. Never throws: a WhatsApp problem
+ * must not undo a member's profile or the approval that just happened.
  */
 export async function sendGroupInviteDm({ phone, firstName } = {}) {
-  const number = toE164(phone);
-  if (!number) return 'skipped-no-number';
+  const number = normalizeNumber(phone);
+  if (number === '') return 'skipped-no-number';
+  if (number === null) return 'skipped-bad-number';
   if (!EVOLUTION_URL || !EVOLUTION_KEY || !EVOLUTION_INSTANCE) return 'skipped-not-configured';
 
   let response;
