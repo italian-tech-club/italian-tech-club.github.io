@@ -16,9 +16,11 @@ import {
   profileFromApplication, isNycApplication, getApplication, addContactsToNycList,
   acceptedApplicationForContact, normalizeApplicationDelivery, normalizeContactDelivery, APPROVED_LIST_ID,
   listApplications, reviewFromApplication, setOneApplicationStatus, APPLICATION_STATUSES, NYC_HUB,
+  plainAnswer,
 } from '../utils/gomry.js';
 import { resolveProfilePhoto, photoUpdate } from '../utils/profilePhoto.js';
 import { sendMemberWelcome } from '../utils/memberWelcome.js';
+import { sendGroupInviteDm } from '../utils/whatsapp.js';
 import { sendEmail, sendEmailBatch, magicLinkHtml, campaignHtml, fillTemplate, SITE_URL } from '../utils/email.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
@@ -1043,11 +1045,29 @@ async function syncMemberFromApplication(application, { event = null, contact = 
   // refuses anyone already emailed.
   if (result.upsertedCount > 0) {
     const profile = await CommunityProfile.findOne({ email })
-      .select('firstName lastName email claimEmailCount lastClaimEmailAt')
+      .select('firstName lastName email claimEmailCount lastClaimEmailAt whatsappInviteSentAt')
       .lean();
     if (profile) {
       const outcome = await sendMemberWelcome({ profile, model: CommunityProfile });
       console.log(`GomryWebhook: welcome email for ${email} -> ${outcome}`);
+
+      // The direct add almost never passes (privacy settings), and WhatsApp
+      // itself falls back to DMing the invite link — so skip the add and DM
+      // the link straight away. Guarded by whatsappInviteSentAt because the
+      // contact webhook arrives in bursts and the admin panel syncs inline.
+      if (!profile.whatsappInviteSentAt) {
+        const dm = await sendGroupInviteDm({
+          phone: plainAnswer(application, 'whatsapp'),
+          firstName: profile.firstName,
+        });
+        if (dm === 'sent') {
+          await CommunityProfile.updateOne(
+            { _id: profile._id },
+            { $set: { whatsappInviteSentAt: new Date() } },
+          );
+        }
+        console.log(`GomryWebhook: whatsapp invite DM for ${email} -> ${dm}`);
+      }
     }
   }
 

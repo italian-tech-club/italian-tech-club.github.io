@@ -155,6 +155,13 @@ const communityProfileSchema = new mongoose.Schema({
     type: Number,
     default: 0,
   },
+  // When the WhatsApp group invite DM was sent to this member. Guards against
+  // double-sends: the contact webhook arrives in bursts and the admin panel
+  // also syncs inline, so both paths check this before sending.
+  whatsappInviteSentAt: {
+    type: Date,
+    default: null,
+  },
   // GDPR consent to be listed publicly. Seeded members who did not consent stay
   // hidden until they claim (which records consent).
   gdprConsent: {
