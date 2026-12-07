@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'vite';
 import { chromium } from 'playwright-core';
+import { photoHandoffScript } from '../src/utils/linkedInPhoto.js';
 
 // Admin actions must never open a native popup: browser agents cannot click
 // window.confirm() or alert(), so questions and errors have to live in the page.
+// Photos likewise need a route an agent can drive: typing the image address.
 const server = await createServer({ server: { host: '127.0.0.1', port: 4175, strictPort: true } });
 await server.listen();
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
@@ -12,6 +14,9 @@ const applicant = {
   whatsapp: '+1 212 555 0123', city: 'New York', company: 'Acme', jobTitle: 'Engineer', linkedIn: '',
   expertise: '', motivation: 'Community', special: '', referral: '', gdprConsent: true, submittedAt: '2026-12-01T10:00:00.000Z',
 };
+const PHOTO_URL = 'https://media.licdn.com/dms/image/v2/abc/profile-displayphoto-shrink_200_200/0/1?e=1&t=x';
+// Previews point <img> at the typed address; keep that off the network.
+const blockPhotos = (page) => page.route('https://media.licdn.com/**', (route) => route.fulfill({ status: 404, body: '' }));
 const decisions = [];
 const errors = [];
 const dialogs = [];
@@ -32,7 +37,19 @@ try {
     }
     throw new Error(`Unexpected API call: ${route.request().method()} ${url.pathname}`);
   });
+  await blockPhotos(page);
   await page.goto('http://127.0.0.1:4175/tests/fixtures/gomry.html');
+
+  // An agent types the photo address: a profile-page URL is refused in the
+  // card, the image address is held for the approval.
+  const photoBox = page.getByRole('textbox', { name: 'Photo URL for Fabio Rossi' });
+  await photoBox.fill('https://www.linkedin.com/in/fabio-rossi/');
+  await photoBox.press('Enter');
+  await page.getByText('That is the profile page', { exact: false }).waitFor();
+  await photoBox.fill(PHOTO_URL);
+  await page.getByRole('button', { name: 'Use photo URL for Fabio Rossi' }).click();
+  await page.getByText('Image URL held', { exact: false }).waitFor();
+  assert.equal(await photoBox.inputValue(), '');
 
   // First click only asks; Cancel backs out without a request.
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
@@ -47,6 +64,7 @@ try {
   await page.getByRole('button', { name: 'Yes, approve' }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Fabio Rossi'));
   assert.deepEqual(decisions.map((d) => [d.applicationId, d.decision]), [['app-1', 'Accepted']]);
+  assert.equal(decisions[0].profilePicUrl, PHOTO_URL, 'the held photo address rides on the approval');
 
   // The real /admin page, signed in with a fake session and mocked APIs.
   const longTitle = 'Italian Tech Club NYC Aperitivo — December Founders & Investors Edition';
@@ -60,6 +78,7 @@ try {
     const admin = await browser.newPage({ viewport: { width, height: 900 } });
     admin.on('pageerror', (error) => errors.push(error.message));
     admin.on('dialog', async (dialog) => { dialogs.push(dialog.message()); await dialog.dismiss(); });
+    await blockPhotos(admin);
     await admin.addInitScript(() => localStorage.setItem('itc_admin_session', JSON.stringify({ token: 't', email: 'admin@example.test' })));
     await admin.route('**/api/**', async (route) => {
       const request = route.request();
@@ -71,6 +90,7 @@ try {
         const body = request.postDataJSON();
         posts.push(body);
         if (body.action === 'reject-profile') return json({ success: false, message: 'Profile not found' }, 404);
+        if (body.action === 'set-profile-photo') return json({ success: true, message: 'Photo saved.' });
         return json({ success: true, message: `Sent ${body.profileIds?.length} claim emails.` });
       }
       return json({ success: true, email: 'admin@example.test' });
@@ -111,9 +131,83 @@ try {
   await admin.getByText('Sent 1 claim emails.').waitFor();
   assert.deepEqual(posts.filter((p) => p.action === 'send-claim-emails').at(-1).profileIds, ['m2']);
 
+  // An existing member's photo saves as soon as the address is entered.
+  await admin.getByRole('button', { name: 'fix' }).click();
+  const memberBox = admin.getByRole('textbox', { name: 'Photo URL for Marco Verdi' });
+  await memberBox.fill(PHOTO_URL);
+  await memberBox.press('Enter');
+  await admin.getByText('Photo saved.').waitFor();
+  const saved = posts.filter((p) => p.action === 'set-profile-photo');
+  assert.deepEqual(saved.map((p) => [p.profileId, p.profilePicUrl]), [['m2', PHOTO_URL]]);
+
+  // The agent route for photos: a script on the LinkedIn tab finds the profile
+  // photo (not the nav-bar or sidebar avatars) and brings it to the card.
+  const avatar = (name, size) => `https://media.licdn.com/dms/image/v2/${name}/profile-displayphoto-shrink_${size}_${size}/0/1?e=2&t=sig`;
+  const TOP_CARD = avatar('giulia', 800);
+  const linkedInPage = (withPhoto) => `<!doctype html><body style="margin:0">
+    <header><img src="${avatar('viewer', 100)}" width="24" height="24"></header>
+    <main><section style="height:400px"><img src="${avatar('cover', 350).replace('profile-displayphoto', 'backgroundimage')}" width="792" height="160">
+      ${withPhoto ? `<img src="${TOP_CARD}" width="152" height="152">` : '<img src="/ghost.svg" width="152" height="152">'}</section>
+      <section style="height:1400px"></section>
+      <aside><img src="${avatar('someone-else', 200)}" width="48" height="48"></aside></main></body>`;
+  const giulia = {
+    ...applicant, id: 'app-2', status: 'Pending', firstName: 'Giulia', lastName: 'Neri', email: 'giulia@example.test',
+    linkedIn: 'https://www.linkedin.com/in/Giulia-Neri-1a/?originalSubdomain=it',
+  };
+  const handoffDecisions = [];
+  const agent = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  agent.on('pageerror', (error) => errors.push(error.message));
+  agent.on('dialog', async (dialog) => { dialogs.push(dialog.message()); await dialog.dismiss(); });
+  await blockPhotos(agent);
+  await agent.addInitScript(() => {
+    if (location.host === '127.0.0.1:4175') localStorage.setItem('itc_admin_session', JSON.stringify({ token: 't', email: 'admin@example.test' }));
+  });
+  await agent.route('https://www.linkedin.com/**', (route) => route.fulfill({
+    contentType: 'text/html', body: linkedInPage(!route.request().url().includes('no-photo')),
+  }));
+  await agent.route('**/api/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const json = (body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    if (url.pathname === '/api/community/gomry-admin' && request.method() === 'GET') {
+      return json({ success: true, hub: 'New York', pending: giulia.status === 'Pending' ? [giulia] : [], recent: [], members: {}, otherHubs: [] });
+    }
+    if (url.pathname === '/api/community/gomry-admin' && request.method() === 'POST') {
+      handoffDecisions.push(request.postDataJSON());
+      giulia.status = request.postDataJSON().decision;
+      return json({ success: true, message: 'ok' });
+    }
+    return json({ success: true, email: 'admin@example.test', events: [], members: [], pendingProfiles: [], claimRequests: [] });
+  });
+  const script = photoHandoffScript('http://127.0.0.1:4175/admin');
+
+  // No photo on the profile: nothing is sent, and no other avatar is taken.
+  await agent.goto('https://www.linkedin.com/in/no-photo/');
+  assert.equal(await agent.evaluate(script), 'No profile photo on this page.');
+  assert.match(agent.url(), /linkedin\.com/);
+
+  await agent.goto('https://www.linkedin.com/in/giulia-neri-1a/');
+  await Promise.all([agent.waitForURL('http://127.0.0.1:4175/admin'), agent.evaluate(script).catch(() => {})]);
+  const giuliaBox = agent.getByRole('textbox', { name: 'Photo URL for Giulia Neri' });
+  await giuliaBox.waitFor();
+  assert.equal(await giuliaBox.inputValue(), TOP_CARD, 'the top-card photo, not the nav or sidebar avatar');
+  assert.equal(new URL(agent.url()).hash, '', 'the hand-off is removed from the address bar');
+  await agent.getByRole('button', { name: 'Use photo URL for Giulia Neri' }).click();
+  await agent.getByText('Image URL held', { exact: false }).waitFor();
+  await agent.getByRole('button', { name: 'Approve', exact: true }).click();
+  await agent.getByRole('button', { name: 'Yes, approve' }).click();
+  await agent.waitForFunction(() => !document.body.innerText.includes('Giulia Neri'));
+  assert.deepEqual(handoffDecisions.map((d) => [d.applicationId, d.decision, d.profilePicUrl]), [['app-2', 'Accepted', TOP_CARD]]);
+
+  // A photo for someone with no application here fills nothing in.
+  await agent.goto('about:blank');
+  await agent.goto(`http://127.0.0.1:4175/admin#linkedin-photo=${encodeURIComponent(TOP_CARD)}&profile=%2Fin%2Fstranger%2F`);
+  await agent.getByRole('alert').filter({ hasText: 'No application here links to linkedin.com/in/stranger' }).waitFor();
+  await agent.close();
+
   assert.deepEqual(dialogs, [], 'no native popup may open');
   assert.deepEqual(errors, []);
-  console.log('Admin browser checks passed: Gomry confirm/cancel/approve, event delete fits, failed reject in page, claim count, no native dialogs.');
+  console.log('Admin browser checks passed: Gomry confirm/cancel/approve, typed photo URL (pending + member), LinkedIn photo hand-off, event delete fits, failed reject in page, claim count, no native dialogs.');
 } finally {
   await browser.close();
   await server.close();

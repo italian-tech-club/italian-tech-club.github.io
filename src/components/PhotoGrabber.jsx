@@ -16,11 +16,17 @@ import { fileToResizedDataUrl } from '../utils/image';
  *                                             and upscaled to the 800px render
  *   right-click → Copy Image, then ⌘V       → the bytes, straight from the clipboard
  *   Copy Image Address, then ⌘V             → the URL again
+ *   type or paste the address in the box    → the URL, for browser agents, which
+ *                                             can read an <img> src but cannot
+ *                                             drag between tabs or use the clipboard
  *   the "file" link                         → an ordinary file picker (screenshots)
  *
  * Clipboard images and picked files are downscaled here rather than server-side:
  * the originals run to several megabytes and the serverless request body caps at
  * 4.5MB, so a 900px JPEG goes over the wire instead.
+ *
+ * `suggestedUrl` pre-fills the address box (a photo sent over from the
+ * LinkedIn tab, see utils/linkedInPhoto.js); nothing is taken until "use".
  *
  * `onPhoto` receives exactly one of `{ profilePic }` (a data URL) or
  * `{ profilePicUrl }` (for the server to fetch), which is the same pair the
@@ -34,8 +40,14 @@ const JPEG_QUALITY = 0.85;
 
 const looksLikeUrl = (text) => /^https:\/\/\S+$/i.test((text || '').trim());
 
+// The profile page itself can't be fetched (LinkedIn answers servers with 999),
+// and it is the URL an agent is most likely to paste by mistake.
+const isLinkedInPage = (text) => /^https:\/\/([a-z]+\.)?linkedin\.com\//i.test((text || '').trim());
+
 const PhotoGrabber = ({
+  name = '',
   linkedIn = '',
+  suggestedUrl = '',
   initials = '·',
   preview = null,
   hasPhoto = false,
@@ -56,6 +68,8 @@ const PhotoGrabber = ({
   // card — the server fetches the same URL regardless.
   const [previewBroken, setPreviewBroken] = useState(false);
   const fileInput = useRef(null);
+  const [address, setAddress] = useState(suggestedUrl);
+  useEffect(() => { if (suggestedUrl) setAddress(suggestedUrl); }, [suggestedUrl]);
 
   useEffect(() => { setPreviewBroken(false); }, [preview]);
 
@@ -104,6 +118,16 @@ const PhotoGrabber = ({
     };
   }, [armed, fail, onPhoto, sendFile]);
 
+  const submitAddress = (event) => {
+    event.preventDefault();
+    const url = address.trim();
+    if (isLinkedInPage(url)) return fail('That is the profile page — paste the photo\'s own address (https://media.licdn.com/…).');
+    if (!looksLikeUrl(url)) return fail('Paste the photo\'s https address (on LinkedIn: https://media.licdn.com/…).');
+    setAddress('');
+    setArmed(false);
+    return onPhoto({ profilePicUrl: url });
+  };
+
   const onDrop = (event) => {
     event.preventDefault();
     setDragging(false);
@@ -116,6 +140,7 @@ const PhotoGrabber = ({
   };
 
   const spinning = busy || working;
+  const whose = name ? ` for ${name}` : '';
 
   return (
     <div className="flex flex-col items-center gap-1.5 w-[76px] flex-shrink-0">
@@ -131,6 +156,7 @@ const PhotoGrabber = ({
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         title="Click, then ⌘V to paste the photo — or drag it here from LinkedIn"
+        aria-label={`Photo${whose}: click, then paste`}
         className={`relative w-[76px] h-[76px] rounded-xl overflow-hidden flex items-center justify-center transition-all ${
           dragging || armed
             ? 'ring-2 ring-itc-green ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
@@ -174,6 +200,7 @@ const PhotoGrabber = ({
             href={linkedIn}
             target="_blank"
             rel="noopener noreferrer"
+            aria-label={`Open LinkedIn${whose}`}
             className="flex items-center gap-1 text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:text-itc-green transition-colors"
           >
             <Linkedin className="w-3 h-3" /> open
@@ -184,11 +211,33 @@ const PhotoGrabber = ({
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
+          aria-label={`Upload a photo file${whose}`}
           className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:text-itc-green transition-colors"
         >
           file
         </button>
       </div>
+
+      <form noValidate onSubmit={submitAddress} className="flex w-full items-center gap-0.5">
+        <input
+          type="url"
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+          placeholder="URL"
+          aria-label={`Photo URL${whose}`}
+          title="The photo's image address, e.g. https://media.licdn.com/dms/image/…/profile-displayphoto-…"
+          disabled={spinning}
+          className="min-w-0 flex-1 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[10px] text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-itc-green"
+        />
+        <button
+          type="submit"
+          disabled={spinning || !address.trim()}
+          aria-label={`Use photo URL${whose}`}
+          className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:text-itc-green disabled:opacity-40 transition-colors"
+        >
+          use
+        </button>
+      </form>
 
       {hint && <span className="text-[9px] text-center leading-tight text-slate-400 dark:text-slate-500">{hint}</span>}
     </div>

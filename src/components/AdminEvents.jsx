@@ -9,6 +9,7 @@ import { describeCadence, expandOccurrences, formatShortDate, isRecurring, nextO
 import AdminInquiries from './AdminInquiries';
 import AdminCommunity from './AdminCommunity';
 import AdminGomry from './AdminGomry';
+import { takePhotoHandoff } from '../utils/linkedInPhoto';
 import AdminMarketing from './AdminMarketing';
 import { getAdminSession, setAdminSession, clearAdminSession } from '../lib/adminSession';
 import { getMemberSession, clearMemberSession } from '../lib/memberSession';
@@ -811,7 +812,10 @@ const AdminEvents = () => {
   const [deletingId, setDeletingId] = useState(null);
   const [editLoadingId, setEditLoadingId] = useState(null);
   const [toast, setToast] = useState('');
-  const [tab, setTab] = useState('events');
+  // A LinkedIn photo sent over from a profile tab lands on the applications,
+  // which is where the person it belongs to is found.
+  const [photoHandoff] = useState(takePhotoHandoff);
+  const [tab, setTab] = useState(() => (photoHandoff ? 'applications' : 'events'));
 
   const seriesOptions = useMemo(
     () => [...new Set(events.map((event) => event.series).filter(Boolean))].sort(),
@@ -1139,7 +1143,7 @@ const AdminEvents = () => {
         )}
 
         {tab === 'applications' && (
-          <AdminGomry authHeaders={authHeaders} onUnauthorized={handleUnauthorized} />
+          <AdminGomry authHeaders={authHeaders} onUnauthorized={handleUnauthorized} photoHandoff={photoHandoff} />
         )}
 
         {tab === 'community' && (
