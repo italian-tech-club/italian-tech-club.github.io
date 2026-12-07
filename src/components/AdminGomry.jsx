@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import PhotoGrabber from './PhotoGrabber';
 import { copyText, toE164 } from '../utils/clipboard';
+import ConfirmButton from './ConfirmButton';
 
 /**
  * The Gomry application queue, so a membership decision doesn't mean a trip to
@@ -136,11 +137,13 @@ const AdminGomry = ({ authHeaders, onUnauthorized }) => {
 
   const note = (id, message) => setNotes((n) => ({ ...n, [id]: message }));
 
-  const decide = async (row, decision) => {
+  const question = (row, decision) => {
     const verb = decision === 'Accepted' ? 'Approve' : decision === 'Rejected' ? 'Reject' : 'Return to review';
     const mail = notify ? ' Gomry will email them.' : ' No email will be sent.';
-    if (!window.confirm(`${verb} ${row.firstName} ${row.lastName}?${mail}`)) return;
+    return `${verb} ${row.firstName} ${row.lastName}?${mail}`;
+  };
 
+  const decide = async (row, decision) => {
     setBusyId(row.id);
     note(row.id, '');
     try {
@@ -300,32 +303,40 @@ const AdminGomry = ({ authHeaders, onUnauthorized }) => {
 
           <div className="flex flex-wrap items-center gap-2 flex-shrink-0">
             {row.status !== 'Accepted' && (
-              <button
-                onClick={() => decide(row, 'Accepted')}
+              <ConfirmButton
+                question={question(row, 'Accepted')}
+                confirmLabel="Yes, approve"
+                tone="primary"
+                onConfirm={() => decide(row, 'Accepted')}
                 disabled={busy}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold bg-itc-green text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
               >
                 {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Approve
-              </button>
+              </ConfirmButton>
             )}
             {row.status !== 'Rejected' && (
-              <button
-                onClick={() => decide(row, 'Rejected')}
+              <ConfirmButton
+                question={question(row, 'Rejected')}
+                confirmLabel="Yes, reject"
+                onConfirm={() => decide(row, 'Rejected')}
                 disabled={busy}
                 className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
               >
                 <X className="w-4 h-4" /> Reject
-              </button>
+              </ConfirmButton>
             )}
             {decided && (
-              <button
-                onClick={() => decide(row, 'Pending')}
+              <ConfirmButton
+                question={question(row, 'Pending')}
+                confirmLabel="Yes, reopen"
+                tone="primary"
+                onConfirm={() => decide(row, 'Pending')}
                 disabled={busy}
                 title="Put this submission back in the review queue on Gomry"
                 className="flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors disabled:opacity-50"
               >
                 <Undo2 className="w-3.5 h-3.5" /> Reopen
-              </button>
+              </ConfirmButton>
             )}
           </div>
         </div>

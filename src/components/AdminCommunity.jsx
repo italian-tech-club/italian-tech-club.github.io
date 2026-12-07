@@ -4,6 +4,7 @@ import {
   Users, Send, RefreshCw, ImageOff,
 } from 'lucide-react';
 import PhotoGrabber from './PhotoGrabber';
+import ConfirmButton from './ConfirmButton';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -60,6 +61,9 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [busyId, setBusyId] = useState(null);
+  // A failed approve/reject shows beside its row. A native alert() would
+  // block the tab, and browser agents cannot dismiss it.
+  const [actionNote, setActionNote] = useState(null); // { id, text }
   const [overrides, setOverrides] = useState({}); // requestId -> manual profileId
 
   // Members-tab state
@@ -96,6 +100,7 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
 
   const act = async (id, body_) => {
     setBusyId(id);
+    setActionNote(null);
     try {
       const response = await fetch(`${API_URL}/api/community/admin`, {
         method: 'POST',
@@ -105,12 +110,12 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
       if (response.status === 401) return onUnauthorized();
       const data = await response.json();
       if (!data.success) {
-        alert(data.message || 'Action failed');
+        setActionNote({ id, text: data.message || 'Action failed' });
         return;
       }
       await fetchData();
     } catch {
-      alert('Could not reach the server.');
+      setActionNote({ id, text: 'Could not reach the server.' });
     } finally {
       setBusyId(null);
     }
@@ -159,10 +164,12 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
     setSelected(next);
   };
 
+  // Selected ids can outlive a roster refresh, so count only members still listed.
+  const claimIds = members.filter((m) => selected.has(m._id)).map((m) => m._id);
+
   const sendClaim = async () => {
-    const ids = members.filter((m) => selected.has(m._id)).map((m) => m._id);
+    const ids = claimIds;
     if (ids.length === 0) return;
-    if (!window.confirm(`Send the claim email to ${ids.length} member${ids.length === 1 ? '' : 's'}?`)) return;
     setSending(true);
     setSendMsg('');
     try {
@@ -322,14 +329,17 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
                 </button>
               </div>
 
-              <button
-                onClick={sendClaim}
-                disabled={sending || selected.size === 0}
+              <ConfirmButton
+                question={`Send the claim email to ${claimIds.length} member${claimIds.length === 1 ? '' : 's'}?`}
+                confirmLabel="Yes, send"
+                tone="primary"
+                onConfirm={sendClaim}
+                disabled={sending || claimIds.length === 0}
                 className="flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-bold bg-itc-green text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
               >
                 {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Send to {selected.size} selected
-              </button>
+                Send to {claimIds.length} selected
+              </ConfirmButton>
 
               {sendMsg && <span className="text-sm text-slate-600 dark:text-slate-300">{sendMsg}</span>}
             </div>
@@ -510,15 +520,20 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
                       >
                         {busyId === p._id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Approve
                       </button>
-                      <button
-                        onClick={() => { if (window.confirm(`Reject and delete ${p.firstName} ${p.lastName}'s profile?`)) act(p._id, { action: 'reject-profile', profileId: p._id }); }}
+                      <ConfirmButton
+                        question={`Reject and delete ${p.firstName} ${p.lastName}'s profile?`}
+                        confirmLabel="Yes, reject"
+                        onConfirm={() => act(p._id, { action: 'reject-profile', profileId: p._id })}
                         disabled={busyId === p._id}
                         className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
                       >
                         <X className="w-4 h-4" /> Reject
-                      </button>
+                      </ConfirmButton>
                     </div>
                   </div>
+                  {actionNote?.id === p._id && (
+                    <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{actionNote.text}</p>
+                  )}
                 </div>
               ))}
             </div>
@@ -584,14 +599,19 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
                       >
                         {busyId === r._id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />} Approve
                       </button>
-                      <button
-                        onClick={() => { if (window.confirm('Reject this claim request?')) act(r._id, { action: 'reject-claim', requestId: r._id }); }}
+                      <ConfirmButton
+                        question="Reject this claim request?"
+                        confirmLabel="Yes, reject"
+                        onConfirm={() => act(r._id, { action: 'reject-claim', requestId: r._id })}
                         disabled={busyId === r._id}
                         className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-50"
                       >
                         <X className="w-4 h-4" /> Reject
-                      </button>
+                      </ConfirmButton>
                     </div>
+                    {actionNote?.id === r._id && (
+                      <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{actionNote.text}</p>
+                    )}
                   </div>
                 );
               })}

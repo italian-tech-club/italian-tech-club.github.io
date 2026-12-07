@@ -3,6 +3,7 @@ import MarketingAnalytics from './MarketingAnalytics';
 import {
   Loader2, Send, Mail, Plus, Trash2, Save, Eye, RefreshCw, Users, MailX, AlertCircle, Check,
 } from 'lucide-react';
+import ConfirmButton from './ConfirmButton';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -177,14 +178,14 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
     setBusy('');
   };
 
-  const handleSend = async () => {
+  const sendQuestion = () => {
     const target = audience?.[draft.audience] ?? 0;
     const label = AUDIENCES.find((a) => a.key === draft.audience)?.label;
-    if (!window.confirm(
-      `Send "${draft.subject}" to ${target} contact${target === 1 ? '' : 's'} (${label})?\n\n`
-      + 'Anyone who already received this campaign is skipped. This cannot be undone.'
-    )) return;
+    return `Send "${draft.subject}" to ${target} contact${target === 1 ? '' : 's'} (${label})? `
+      + 'Anyone who already received it is skipped. This cannot be undone.';
+  };
 
+  const handleSend = async () => {
     setBusy('send');
     setMessage('');
     const id = await save();
@@ -197,7 +198,7 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
   };
 
   const handleDelete = async () => {
-    if (!editingId || !window.confirm(`Delete "${draft.name}"? The send history goes with it.`)) return;
+    if (!editingId) return;
     setBusy('delete');
     const data = await post({ action: 'delete', campaignId: editingId });
     setMessage(data?.message || '');
@@ -306,14 +307,18 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
             {editingId ? `Editing: ${current?.name || draft.name}` : 'New campaign'}
           </h3>
           {editingId && (
-            <button
-              onClick={handleDelete}
-              disabled={!!busy}
-              title="Delete campaign"
-              className="ml-auto p-2 rounded-full text-slate-400 hover:text-itc-red hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
+            <span className="ml-auto">
+              <ConfirmButton
+                question={`Delete "${draft.name}"? The send history goes with it.`}
+                confirmLabel="Yes, delete"
+                onConfirm={handleDelete}
+                disabled={!!busy}
+                title="Delete campaign"
+                className="p-2 rounded-full text-slate-400 hover:text-itc-red hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              >
+                <Trash2 className="w-4 h-4" />
+              </ConfirmButton>
+            </span>
           )}
         </div>
 
@@ -436,14 +441,17 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
             </button>
           </div>
 
-          <button
-            onClick={handleSend}
+          <ConfirmButton
+            question={sendQuestion()}
+            confirmLabel="Yes, send"
+            tone="primary"
+            onConfirm={handleSend}
             disabled={!!busy || !draft.subject.trim() || reach === 0}
             className="flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-bold bg-itc-green text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
           >
             {busy === 'send' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             Send to {reach}
-          </button>
+          </ConfirmButton>
 
           {message && <span className="text-sm text-slate-600 dark:text-slate-300">{message}</span>}
         </div>
