@@ -1,10 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Loader2, Check, X, RefreshCw, Inbox, Mail, MapPin, Phone, Sparkles, ShieldAlert,
   Undo2, AlertCircle, Copy, MessageCircle,
 } from 'lucide-react';
 import PhotoGrabber from './PhotoGrabber';
 import { copyText, toE164 } from '../utils/clipboard';
+import { linkedInSlug, photoHandoffScript } from '../utils/linkedInPhoto';
 import ConfirmButton from './ConfirmButton';
 
 /**
@@ -103,7 +104,7 @@ const CopyField = ({ icon: Icon, label, value, copyValue, action }) => {
   );
 };
 
-const AdminGomry = ({ authHeaders, onUnauthorized }) => {
+const AdminGomry = ({ authHeaders, onUnauthorized, photoHandoff = null }) => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -115,6 +116,11 @@ const AdminGomry = ({ authHeaders, onUnauthorized }) => {
   // creates one.
   const [staged, setStaged] = useState({});
   const [notes, setNotes] = useState({}); // applicant id → last message for that card
+  // Applicant id → a photo address sent over from their LinkedIn tab, waiting
+  // in the card's photo box for someone to click "use".
+  const [suggested, setSuggested] = useState({});
+  const [handoffMiss, setHandoffMiss] = useState('');
+  const handoffDone = useRef(false);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -136,6 +142,26 @@ const AdminGomry = ({ authHeaders, onUnauthorized }) => {
   useEffect(() => { fetchData(); }, [fetchData]);
 
   const note = (id, message) => setNotes((n) => ({ ...n, [id]: message }));
+
+  // The hand-off only fills the box: a link alone never changes a photo.
+  useEffect(() => {
+    if (!photoHandoff || !data || handoffDone.current) return;
+    handoffDone.current = true;
+    const pendingRows = data.pending || [];
+    const row = [...pendingRows, ...(data.recent || [])].find((r) => linkedInSlug(r.linkedIn) === photoHandoff.profile);
+    if (!row) {
+      setHandoffMiss(`No application here links to linkedin.com/in/${photoHandoff.profile}, so the photo was not filled in anywhere.`);
+      return;
+    }
+    if (!pendingRows.includes(row)) setShowDecided(true);
+    setSuggested({ [row.id]: photoHandoff.photo });
+    setNotes((n) => ({ ...n, [row.id]: 'Their LinkedIn photo is in the photo URL box — click "use" to take it.' }));
+  }, [data, photoHandoff]);
+
+  useEffect(() => {
+    const id = Object.keys(suggested)[0];
+    if (id) document.getElementById(`application-${id}`)?.scrollIntoView({ block: 'center' });
+  }, [suggested, showDecided]);
 
   const question = (row, decision) => {
     const verb = decision === 'Accepted' ? 'Approve' : decision === 'Rejected' ? 'Reject' : 'Return to review';
@@ -174,6 +200,11 @@ const AdminGomry = ({ authHeaders, onUnauthorized }) => {
    * so it is held until Approve creates the profile.
    */
   const takePhoto = async (row, member, payload) => {
+    setSuggested((s) => {
+      const next = { ...s };
+      delete next[row.id];
+      return next;
+    });
     if (!member) {
       setStaged((s) => ({ ...s, [row.id]: payload }));
       note(row.id, payload.profilePicUrl
@@ -225,11 +256,12 @@ const AdminGomry = ({ authHeaders, onUnauthorized }) => {
     const busy = busyId === row.id;
 
     return (
-      <div key={row.id} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+      <div key={row.id} id={`application-${row.id}`} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <div className="flex flex-wrap items-start gap-4">
           <PhotoGrabber
             name={`${row.firstName} ${row.lastName}`.trim()}
             linkedIn={row.linkedIn}
+            suggestedUrl={suggested[row.id] || ''}
             initials={initialsOf(row)}
             preview={stagedPhoto?.profilePic || stagedPhoto?.profilePicUrl || member?.profilePic || null}
             hasPhoto={Boolean(member?.hasPhoto)}
@@ -369,6 +401,20 @@ const AdminGomry = ({ authHeaders, onUnauthorized }) => {
           </button>
         </div>
       </div>
+
+      <details className="text-xs text-slate-500 dark:text-slate-400">
+        <summary className="cursor-pointer font-bold hover:text-itc-green">Adding someone&apos;s LinkedIn photo with a browser agent</summary>
+        <ol className="list-decimal ml-5 mt-2 space-y-1">
+          <li>Open their LinkedIn profile: the &quot;open&quot; link under the photo on their card.</li>
+          <li>On the LinkedIn tab, run the script below. It finds their profile photo and brings that tab back here.</li>
+          <li>On their card the photo URL box is now filled in: click <strong>use</strong>, then approve.</li>
+        </ol>
+        <pre className="mt-2 p-3 rounded-lg bg-slate-100 dark:bg-slate-800 overflow-x-auto text-[11px] leading-snug"><code>{photoHandoffScript(`${window.location.origin}/admin`)}</code></pre>
+      </details>
+
+      {handoffMiss && (
+        <p role="alert" className="p-3 rounded-xl bg-amber-50 dark:bg-amber-900/20 text-amber-800 dark:text-amber-300 text-sm">{handoffMiss}</p>
+      )}
 
       {pending.length === 0 ? (
         <div className="p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-slate-500 dark:text-slate-400">

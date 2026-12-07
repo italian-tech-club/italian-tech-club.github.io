@@ -25,6 +25,9 @@ import { fileToResizedDataUrl } from '../utils/image';
  * the originals run to several megabytes and the serverless request body caps at
  * 4.5MB, so a 900px JPEG goes over the wire instead.
  *
+ * `suggestedUrl` pre-fills the address box (a photo sent over from the
+ * LinkedIn tab, see utils/linkedInPhoto.js); nothing is taken until "use".
+ *
  * `onPhoto` receives exactly one of `{ profilePic }` (a data URL) or
  * `{ profilePicUrl }` (for the server to fetch), which is the same pair the
  * admin endpoints accept. Errors are reported through `onError` rather than
@@ -44,6 +47,7 @@ const isLinkedInPage = (text) => /^https:\/\/([a-z]+\.)?linkedin\.com\//i.test((
 const PhotoGrabber = ({
   name = '',
   linkedIn = '',
+  suggestedUrl = '',
   initials = '·',
   preview = null,
   hasPhoto = false,
@@ -64,7 +68,8 @@ const PhotoGrabber = ({
   // card — the server fetches the same URL regardless.
   const [previewBroken, setPreviewBroken] = useState(false);
   const fileInput = useRef(null);
-  const [address, setAddress] = useState('');
+  const [address, setAddress] = useState(suggestedUrl);
+  useEffect(() => { if (suggestedUrl) setAddress(suggestedUrl); }, [suggestedUrl]);
 
   useEffect(() => { setPreviewBroken(false); }, [preview]);
 
