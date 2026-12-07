@@ -39,7 +39,7 @@ test('mongo auth state persists creds and signal keys in one collection', async 
   assert.equal(await readRegisteredFlag(collection), false);
   assert.ok(collection.docs.has('auth:creds'));
 
-  auth.state.creds.registered = true;
+  auth.state.creds.me = { id: '12125550123:7@s.whatsapp.net' };
   await auth.saveCreds();
   assert.equal(await readRegisteredFlag(collection), true);
 
@@ -61,7 +61,7 @@ test('mongo auth state persists creds and signal keys in one collection', async 
 test('auth values are encrypted at rest and refuse the wrong key', async () => {
   const collection = fakeCollection();
   const auth = await useMongoAuthState(collection);
-  auth.state.creds.registered = true;
+  auth.state.creds.me = { id: '12125550123:7@s.whatsapp.net' };
   await auth.saveCreds();
 
   const stored = collection.docs.get('auth:creds').value;

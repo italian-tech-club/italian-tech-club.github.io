@@ -26,6 +26,8 @@ withDb(async (db) => {
     if (!phone) throw new Error('WhatsApp is not linked yet: run `npm run pair` first');
   }
 
+  // Earlier test DMs that never went out would all send now; keep one.
+  await collection.deleteMany({ kind: 'job', test: true, status: { $in: ['pending', 'failed'] } });
   const now = new Date();
   await collection.insertOne({
     kind: 'job',

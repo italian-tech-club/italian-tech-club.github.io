@@ -103,7 +103,7 @@ export async function useMongoAuthState(collection, key = loadAuthKey()) {
     },
     saveCreds: () => writeData(creds, 'creds'),
     clearAuth: () => collection.deleteMany({ kind: 'auth' }),
-    isRegistered: () => Boolean(creds?.registered),
+    isRegistered: () => isLinked(creds),
   };
 }
 
@@ -114,6 +114,10 @@ export async function readCreds(collection, key = loadAuthKey()) {
   return JSON.parse(unseal(doc.value, key), BufferJSON.reviver);
 }
 
+// Baileys never sets `creds.registered` after a QR link; it logs in whenever
+// `creds.me` exists, so that is the linked test.
+const isLinked = (creds) => Boolean(creds?.me?.id);
+
 export async function readRegisteredFlag(collection, key = loadAuthKey()) {
-  return Boolean((await readCreds(collection, key))?.registered);
+  return isLinked(await readCreds(collection, key));
 }
