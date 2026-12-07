@@ -53,11 +53,36 @@ export function renderMemberWelcome({ profile, link }) {
 }
 
 /**
- * Send the welcome/claim email for one freshly created profile.
+ * The profiles `sync:gomry --notify` still owes a welcome email: synced from
+ * Gomry, unclaimed, approved, and never emailed. Excludes members the agent API
+ * approved with notifyApplicant=false: they were accepted silently on purpose.
+ *
+ * Takes the AgentApproval model for the same reason sendMemberWelcome takes
+ * the profile model.
+ */
+export async function awaitingWelcomeFilter({ AgentApproval }) {
+  const silent = await AgentApproval.distinct('applicationId', { notifyApplicant: false });
+  return {
+    gomryApplicationId: { $ne: null, $nin: silent },
+    claimed: false,
+    status: 'approved',
+    claimEmailCount: 0,
+    lastClaimEmailAt: null,
+  };
+}
+
+/**
+ * Send the welcome/claim email for one new member.
  *
  * Returns 'sent', 'already-notified' (a welcome or claim email has gone out
- * before — never mail the same person twice automatically), or 'failed'.
- * Never throws: a mail problem must not undo a member's profile.
+ * before, or another caller is sending it right now — never mail the same
+ * person twice automatically), or 'failed'. Never throws: a mail problem must
+ * not undo a member's profile.
+ *
+ * The send is claimed atomically first, because two paths can finish the same
+ * approval at once (the Gomry webhook and the agent API). The claim stamps
+ * lastClaimEmailAt; a failed send clears it again, so the next run retries. If
+ * the process dies mid-send the stamp stays: at most once, never twice.
  */
 export async function sendMemberWelcome({ profile, model }) {
   if (!profile?.email) return 'failed';
@@ -65,36 +90,42 @@ export async function sendMemberWelcome({ profile, model }) {
 
   const token = crypto.randomBytes(32).toString('hex');
   const link = `${SITE_URL}/community/manage?token=${token}`;
+  const claimedAt = new Date();
+  let claimed = false;
 
   try {
-    // Token first, so the link already works when the mail lands.
-    await model.updateOne(
-      { _id: profile._id },
+    // Claim + token in one write, so the link already works when the mail lands.
+    const claim = await model.updateOne(
+      { _id: profile._id, lastClaimEmailAt: null, claimEmailCount: { $in: [0, null] } },
       {
         $set: {
+          lastClaimEmailAt: claimedAt,
           manageTokenHash: crypto.createHash('sha256').update(token).digest('hex'),
           manageTokenExpiry: new Date(Date.now() + TOKEN_TTL_MS),
         },
       },
     );
+    if (!claim.modifiedCount) return 'already-notified';
+    claimed = true;
 
     const { subject, html } = renderMemberWelcome({ profile, link });
     // Copied to MEMBER_EMAIL_BCC so an admin sees what new members receive.
     // Note this shares the member's claim token with those addresses — fine for
     // a welcome nobody has acted on yet, which is why it is opt-in per call site.
     const ok = await sendEmail({ to: profile.email, subject, html, bcc: BCC_EMAILS });
+    if (!ok) throw new Error('send failed');
 
-    if (!ok) return 'failed';
-
-    // Stamped only on a confirmed send, so a failure is retried next run and
-    // shows as "never emailed" in the admin dashboard meanwhile.
-    await model.updateOne(
-      { _id: profile._id },
-      { $set: { lastClaimEmailAt: new Date() }, $inc: { claimEmailCount: 1 } },
-    );
+    // Sent: from here the claim stays, even if counting the send fails.
+    await model.updateOne({ _id: profile._id }, { $inc: { claimEmailCount: 1 } })
+      .catch((error) => console.error(`sendMemberWelcome(${profile._id}) sent, but could not count it:`, error.message));
     return 'sent';
   } catch (error) {
-    console.error(`sendMemberWelcome(${profile.email}) failed:`, error.message);
+    console.error(`sendMemberWelcome(${profile._id}) failed:`, error.message);
+    if (claimed) {
+      // Release the claim so the member shows as "never emailed" and is retried.
+      await model.updateOne({ _id: profile._id, lastClaimEmailAt: claimedAt }, { $set: { lastClaimEmailAt: null } })
+        .catch((releaseError) => console.error(`sendMemberWelcome(${profile._id}) could not release its claim:`, releaseError.message));
+    }
     return 'failed';
   }
 }

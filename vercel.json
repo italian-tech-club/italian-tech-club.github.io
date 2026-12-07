@@ -13,6 +13,9 @@
     { "source": "/m/:slug/card.jpg", "destination": "/api/community/card?slug=:slug&format=jpg" },
     { "source": "/e/:id/poster.jpg", "destination": "/api/events?id=:id&format=poster" },
     { "source": "/m/:slug", "destination": "/api/card/:slug" },
+    { "source": "/api/agent/applications", "destination": "/api/community/agent" },
+    { "source": "/api/agent/applications/:id", "destination": "/api/community/agent?id=:id" },
+    { "source": "/api/agent/applications/:id/:op", "destination": "/api/community/agent?id=:id&op=:op" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

@@ -35,6 +35,7 @@ Events live in the `events` MongoDB collection and are managed from `/admin` (pa
 | `GOMRY_API_KEY` | Vercel + local `.env` | Gomry REST. Reads applications and their answers — the only surface that returns an applicant's email. |
 | `GOMRY_MCP_TOKEN` | Vercel + local `.env` | Gomry MCP. The only surface that can *write*: approve/reject an application, and add a contact to the chapter list. |
 | `GOMRY_WEBHOOK_SECRET` | Vercel + local `.env` | Shared secret in the `?secret=` of the webhook URLs registered in Gomry. |
+| `ITC_AGENT_API_KEY` | Vercel + local `.env` | Bearer key for the agent API (`/api/agent/applications`, see [docs/agent-api.md](docs/agent-api.md)). Unset or under 32 characters = the API answers 503. Generate with `openssl rand -hex 32`. |
 
 ### Seeding / migration
 

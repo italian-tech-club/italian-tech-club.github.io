@@ -3,7 +3,7 @@ import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
 import cofounderRoutes from './routes/cofounder.js';
-import communityRoutes from './routes/community.js';
+import communityRoutes, { handleAgentRequest } from './routes/community.js';
 import sponsorRoutes from './routes/sponsor.js';
 import eventsRoutes from './routes/events.js';
 import adminAuthRoutes from './routes/adminAuth.js';
@@ -29,6 +29,12 @@ app.use('/api/sponsor', sponsorRoutes);
 app.use('/api/events', eventsRoutes);
 app.use('/api/admin/auth', adminAuthRoutes);
 app.use('/api/partners', partnersRoutes);
+
+// The agent API. Production rewrites these paths onto /api/community/agent
+// (vercel.json); here they route straight to the same handler.
+app.all('/api/agent/applications', (req, res) => handleAgentRequest(req, res));
+app.all('/api/agent/applications/:id', (req, res) => handleAgentRequest(req, res, req.params));
+app.all('/api/agent/applications/:id/:op', (req, res) => handleAgentRequest(req, res, req.params));
 
 // The pretty poster URL marketing email points at. Rewritten in vercel.json in
 // production; declared here so a locally-pointed SITE_URL resolves the same way.
