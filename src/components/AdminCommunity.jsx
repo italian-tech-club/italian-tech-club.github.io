@@ -425,6 +425,7 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
                       <td colSpan={7} className="p-4">
                         <div className="flex items-center gap-4">
                           <PhotoGrabber
+                            name={`${m.firstName || ''} ${m.lastName || ''}`.trim()}
                             linkedIn={m.linkedIn}
                             initials={`${m.firstName?.[0] || ''}${m.lastName?.[0] || ''}`.toUpperCase()}
                             hasPhoto={m.hasPhoto}
@@ -436,7 +437,8 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
                           <div className="text-xs text-slate-500 dark:text-slate-400 space-y-1">
                             <p>
                               Open their LinkedIn, right-click the profile photo, <strong>Copy Image</strong>, then click
-                              the frame and press ⌘V. Dragging the photo straight onto the frame works too.
+                              the frame and press ⌘V. Dragging the photo straight onto the frame works too, and so does
+                              pasting its image address (<code>https://media.licdn.com/…</code>) into the photo URL box.
                             </p>
                             {photoMsg && <p className="text-slate-700 dark:text-slate-200 font-medium">{photoMsg}</p>}
                           </div>

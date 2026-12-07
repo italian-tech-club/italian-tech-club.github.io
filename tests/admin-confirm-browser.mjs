@@ -4,6 +4,7 @@ import { chromium } from 'playwright-core';
 
 // Admin actions must never open a native popup: browser agents cannot click
 // window.confirm() or alert(), so questions and errors have to live in the page.
+// Photos likewise need a route an agent can drive: typing the image address.
 const server = await createServer({ server: { host: '127.0.0.1', port: 4175, strictPort: true } });
 await server.listen();
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' });
@@ -12,6 +13,9 @@ const applicant = {
   whatsapp: '+1 212 555 0123', city: 'New York', company: 'Acme', jobTitle: 'Engineer', linkedIn: '',
   expertise: '', motivation: 'Community', special: '', referral: '', gdprConsent: true, submittedAt: '2026-12-01T10:00:00.000Z',
 };
+const PHOTO_URL = 'https://media.licdn.com/dms/image/v2/abc/profile-displayphoto-shrink_200_200/0/1?e=1&t=x';
+// Previews point <img> at the typed address; keep that off the network.
+const blockPhotos = (page) => page.route('https://media.licdn.com/**', (route) => route.fulfill({ status: 404, body: '' }));
 const decisions = [];
 const errors = [];
 const dialogs = [];
@@ -32,7 +36,19 @@ try {
     }
     throw new Error(`Unexpected API call: ${route.request().method()} ${url.pathname}`);
   });
+  await blockPhotos(page);
   await page.goto('http://127.0.0.1:4175/tests/fixtures/gomry.html');
+
+  // An agent types the photo address: a profile-page URL is refused in the
+  // card, the image address is held for the approval.
+  const photoBox = page.getByRole('textbox', { name: 'Photo URL for Fabio Rossi' });
+  await photoBox.fill('https://www.linkedin.com/in/fabio-rossi/');
+  await photoBox.press('Enter');
+  await page.getByText('That is the profile page', { exact: false }).waitFor();
+  await photoBox.fill(PHOTO_URL);
+  await page.getByRole('button', { name: 'Use photo URL for Fabio Rossi' }).click();
+  await page.getByText('Image URL held', { exact: false }).waitFor();
+  assert.equal(await photoBox.inputValue(), '');
 
   // First click only asks; Cancel backs out without a request.
   await page.getByRole('button', { name: 'Approve', exact: true }).click();
@@ -47,6 +63,7 @@ try {
   await page.getByRole('button', { name: 'Yes, approve' }).click();
   await page.waitForFunction(() => !document.body.innerText.includes('Fabio Rossi'));
   assert.deepEqual(decisions.map((d) => [d.applicationId, d.decision]), [['app-1', 'Accepted']]);
+  assert.equal(decisions[0].profilePicUrl, PHOTO_URL, 'the held photo address rides on the approval');
 
   // The real /admin page, signed in with a fake session and mocked APIs.
   const longTitle = 'Italian Tech Club NYC Aperitivo — December Founders & Investors Edition';
@@ -60,6 +77,7 @@ try {
     const admin = await browser.newPage({ viewport: { width, height: 900 } });
     admin.on('pageerror', (error) => errors.push(error.message));
     admin.on('dialog', async (dialog) => { dialogs.push(dialog.message()); await dialog.dismiss(); });
+    await blockPhotos(admin);
     await admin.addInitScript(() => localStorage.setItem('itc_admin_session', JSON.stringify({ token: 't', email: 'admin@example.test' })));
     await admin.route('**/api/**', async (route) => {
       const request = route.request();
@@ -71,6 +89,7 @@ try {
         const body = request.postDataJSON();
         posts.push(body);
         if (body.action === 'reject-profile') return json({ success: false, message: 'Profile not found' }, 404);
+        if (body.action === 'set-profile-photo') return json({ success: true, message: 'Photo saved.' });
         return json({ success: true, message: `Sent ${body.profileIds?.length} claim emails.` });
       }
       return json({ success: true, email: 'admin@example.test' });
@@ -111,9 +130,18 @@ try {
   await admin.getByText('Sent 1 claim emails.').waitFor();
   assert.deepEqual(posts.filter((p) => p.action === 'send-claim-emails').at(-1).profileIds, ['m2']);
 
+  // An existing member's photo saves as soon as the address is entered.
+  await admin.getByRole('button', { name: 'fix' }).click();
+  const memberBox = admin.getByRole('textbox', { name: 'Photo URL for Marco Verdi' });
+  await memberBox.fill(PHOTO_URL);
+  await memberBox.press('Enter');
+  await admin.getByText('Photo saved.').waitFor();
+  const saved = posts.filter((p) => p.action === 'set-profile-photo');
+  assert.deepEqual(saved.map((p) => [p.profileId, p.profilePicUrl]), [['m2', PHOTO_URL]]);
+
   assert.deepEqual(dialogs, [], 'no native popup may open');
   assert.deepEqual(errors, []);
-  console.log('Admin browser checks passed: Gomry confirm/cancel/approve, event delete fits, failed reject in page, claim count, no native dialogs.');
+  console.log('Admin browser checks passed: Gomry confirm/cancel/approve, typed photo URL (pending + member), event delete fits, failed reject in page, claim count, no native dialogs.');
 } finally {
   await browser.close();
   await server.close();

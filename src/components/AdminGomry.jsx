@@ -228,6 +228,7 @@ const AdminGomry = ({ authHeaders, onUnauthorized }) => {
       <div key={row.id} className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
         <div className="flex flex-wrap items-start gap-4">
           <PhotoGrabber
+            name={`${row.firstName} ${row.lastName}`.trim()}
             linkedIn={row.linkedIn}
             initials={initialsOf(row)}
             preview={stagedPhoto?.profilePic || stagedPhoto?.profilePicUrl || member?.profilePic || null}
