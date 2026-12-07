@@ -60,7 +60,7 @@ function fromDataUrl(value) {
  * Stored inline rather than hotlinked because these links are signed and expire
  * — a member card pointing at a LinkedIn CDN URL is a broken image in a month.
  */
-async function fromImageUrl(rawUrl) {
+async function fromImageUrl(rawUrl, { urlHosts = null } = {}) {
   let url;
   try {
     url = new URL(rawUrl.trim());
@@ -70,13 +70,18 @@ async function fromImageUrl(rawUrl) {
 
   if (url.protocol !== 'https:') throw new Error('Image URLs must be https.');
   if (BLOCKED_HOST.test(url.hostname)) throw new Error('That host is not allowed.');
+  // A caller that names its hosts gets exactly those, and no redirects: the
+  // hostname check above is only as good as the first hop.
+  if (urlHosts && !urlHosts.some((host) => url.hostname === host || url.hostname.endsWith(`.${host}`))) {
+    throw new Error(`Only image URLs on ${urlHosts.join(', ')} are accepted.`);
+  }
 
   // LinkedIn photo URLs are fetched exactly as given. Their `t=` signature
   // covers the path, so asking for a bigger render (shrink_400 → shrink_800)
   // gets a 403.
   let response;
   try {
-    response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: 'follow' });
+    response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: urlHosts ? 'error' : 'follow' });
   } catch {
     throw new Error('Could not download that image — copy the image itself and paste it instead.');
   }
@@ -104,11 +109,12 @@ async function fromImageUrl(rawUrl) {
  * null when it carried none.
  *
  * Throws with a message written for the admin looking at the panel, so callers
- * can hand `error.message` straight back as a 400.
+ * can hand `error.message` straight back as a 400. `urlHosts` limits a URL to
+ * those hosts (and their subdomains) and refuses redirects.
  */
-export async function resolveProfilePhoto({ profilePic, profilePicUrl } = {}) {
+export async function resolveProfilePhoto({ profilePic, profilePicUrl } = {}, { urlHosts = null } = {}) {
   if (typeof profilePic === 'string' && profilePic.trim()) return fromDataUrl(profilePic);
-  if (typeof profilePicUrl === 'string' && profilePicUrl.trim()) return fromImageUrl(profilePicUrl);
+  if (typeof profilePicUrl === 'string' && profilePicUrl.trim()) return fromImageUrl(profilePicUrl, { urlHosts });
   return null;
 }
 

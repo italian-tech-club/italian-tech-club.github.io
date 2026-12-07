@@ -1,0 +1,14 @@
+// The agent API as production serves it: the Vercel function, reached through
+// the vercel.json rewrite that fills in ?action=agent&id=&op=.
+import { agentApiSuite } from './agentApiSuite.js';
+
+agentApiSuite('vercel', async () => {
+  const { default: handler } = await import('../api/community/[action].js');
+  const invoke = (req, res, { id, op }) => handler(
+    { ...req, query: { ...req.query, action: 'agent', ...(id ? { id } : {}), ...(op ? { op } : {}) } },
+    res,
+  );
+  // Gomry's webhook, as it reaches the same function.
+  invoke.webhook = (req, res) => handler({ ...req, query: { ...req.query, action: 'gomry-webhook' } }, res);
+  return invoke;
+});

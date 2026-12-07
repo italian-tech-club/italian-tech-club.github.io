@@ -31,7 +31,8 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import CommunityProfile from '../server/models/CommunityProfile.js';
-import { sendMemberWelcome } from '../server/utils/memberWelcome.js';
+import { AgentApproval } from '../server/models/AgentAction.js';
+import { sendMemberWelcome, awaitingWelcomeFilter } from '../server/utils/memberWelcome.js';
 import {
   listAcceptedApplications,
   isNycApplication,
@@ -136,13 +137,10 @@ async function enrichProfile(application) {
  * Real mail to real people: `--dry` lists recipients without sending.
  */
 async function notifyUnnotified({ dry }) {
-  const pending = await CommunityProfile.find({
-    gomryApplicationId: { $ne: null },
-    claimed: false,
-    status: 'approved',
-    claimEmailCount: 0,
-    lastClaimEmailAt: null,
-  }).select('firstName lastName email claimEmailCount lastClaimEmailAt').lean();
+  // Members the agent API approved with notifyApplicant=false are left out.
+  const pending = await CommunityProfile.find(await awaitingWelcomeFilter({ AgentApproval }))
+    .select('firstName lastName email claimEmailCount lastClaimEmailAt')
+    .lean();
 
   if (!pending.length) {
     console.log('\nNo members are awaiting a welcome email.');

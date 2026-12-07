@@ -9,6 +9,7 @@ import { ProfileView } from '../models/ProfileView.js';
 import { nextSequence } from '../models/Counter.js';
 import GomryWebhookEvent from '../models/GomryWebhookEvent.js';
 import WhatsAppSender from '../models/WhatsAppSender.js';
+import AgentAction, { AgentApproval } from '../models/AgentAction.js';
 import MarketingCampaign from '../models/MarketingCampaign.js';
 import MarketingDelivery from '../models/MarketingDelivery.js';
 import { recordConversion, recordCampaignUnsubscribe } from '../utils/marketingAnalytics.js';
@@ -22,6 +23,7 @@ import {
 import { resolveProfilePhoto, photoUpdate } from '../utils/profilePhoto.js';
 import { sendMemberWelcome } from '../utils/memberWelcome.js';
 import { queueGroupInviteDm, startInviteSender } from '../utils/whatsapp.js';
+import { createAgentApi } from '../utils/agentApi.js';
 import { sendEmail, sendEmailBatch, magicLinkHtml, campaignHtml, fillTemplate, SITE_URL } from '../utils/email.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
@@ -1021,9 +1023,11 @@ router.post('/gomry-webhook', async (req, res) => {
 /**
  * Sync one accepted application into an NYC member. Shared by both channels.
  *
- * Returns {email, created} when it acted, else null.
+ * Returns {email, created} when it acted, else null. `profileOnly` stops after
+ * the profile upsert: the agent API runs the welcome, invite and chapter-list
+ * steps itself, keyed on which of them have happened rather than on this insert.
  */
-async function syncMemberFromApplication(application, { event = null, contact = null } = {}) {
+async function syncMemberFromApplication(application, { event = null, contact = null, profileOnly = false } = {}) {
   if (String(application.status || '').toLowerCase() !== 'accepted') return null;
   if (!isNycApplication(application)) return null;
 
@@ -1040,16 +1044,19 @@ async function syncMemberFromApplication(application, { event = null, contact = 
   if (event) {
     await GomryWebhookEvent.updateOne({ _id: event._id }, { $set: { processedAt: new Date() } });
   }
+  if (profileOnly) return { email, created: result.upsertedCount > 0 };
 
   // Gomry acceptance is the whole approval now, so the member has no idea a
   // profile exists until we say so. Only on a genuine insert, and the helper
-  // refuses anyone already emailed.
+  // refuses anyone already emailed. An agent approval with notifyApplicant=false
+  // is recorded before Gomry is written, so its webhook delivery stays quiet too.
   const profile = await CommunityProfile.findOne({ email })
     .select('firstName lastName email claimEmailCount lastClaimEmailAt whatsappInviteSentAt')
     .lean();
-  if (result.upsertedCount > 0 && profile) {
+  const silent = await AgentApproval.exists({ applicationId: application.id, notifyApplicant: false });
+  if (!silent && result.upsertedCount > 0 && profile) {
     const outcome = await sendMemberWelcome({ profile, model: CommunityProfile });
-    console.log(`GomryWebhook: welcome email for ${email} -> ${outcome}`);
+    console.log(`GomryWebhook: welcome email for application ${application.id} -> ${outcome}`);
   }
 
   // The direct add almost never passes (privacy settings), and WhatsApp
@@ -1068,7 +1075,7 @@ async function syncMemberFromApplication(application, { event = null, contact = 
       email,
       model: WhatsAppSender,
     });
-    console.log(`GomryWebhook: whatsapp invite DM for ${email} -> ${dm}`);
+    console.log(`GomryWebhook: whatsapp invite DM for application ${application.id} -> ${dm}`);
     if (dm === 'queued') console.log(`GomryWebhook: whatsapp sender -> ${await startInviteSender()}`);
   }
   // MCP-only and the one call that dies on a revoked token, so it goes last.
@@ -1076,7 +1083,7 @@ async function syncMemberFromApplication(application, { event = null, contact = 
     try {
       await addContactsToNycList([application.contact_id]);
     } catch (error) {
-      console.warn(`GomryWebhook: chapter-list add failed for ${email}: ${error.message}`);
+      console.warn(`GomryWebhook: chapter-list add failed for application ${application.id}: ${error.message}`);
     }
   }
 
@@ -1130,6 +1137,18 @@ async function applyContactDelivery(payload, event) {
   // A contact delivery carries `img`, which an application one doesn't.
   return syncMemberFromApplication(application, { event, contact: { img } });
 }
+
+/**
+ * The agent API (server/utils/agentApi.js), mounted at /api/agent/applications
+ * by server/index.js. (Mirror of the 'agent' action in api/community/[action].js.)
+ */
+export const handleAgentRequest = createAgentApi({
+  CommunityProfile,
+  WhatsAppSender,
+  AgentAction,
+  AgentApproval,
+  syncMember: syncMemberFromApplication,
+});
 
 // How far back the review screen looks for already-decided applications. Long
 // enough to undo last week's mistake or fix a new member's photo, short enough

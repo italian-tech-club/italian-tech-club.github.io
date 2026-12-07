@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import crypto from 'crypto';
 import MarketingDelivery from '../../server/models/MarketingDelivery.js';
+import AgentAction, { AgentApproval } from '../../server/models/AgentAction.js';
 import { recordConversion, recordCampaignUnsubscribe } from '../../server/utils/marketingAnalytics.js';
 // Pure fetch/mapping helpers — no mongoose, so importing them here cannot
 // collide with this file's own model registrations.
@@ -23,6 +24,7 @@ import {
 import { resolveProfilePhoto, photoUpdate } from '../../server/utils/profilePhoto.js';
 import { sendMemberWelcome } from '../../server/utils/memberWelcome.js';
 import { queueGroupInviteDm, startInviteSender } from '../../server/utils/whatsapp.js';
+import { createAgentApi } from '../../server/utils/agentApi.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
   sendCampaign, sendCampaignTest, PREVIEW_RECIPIENT,
@@ -44,6 +46,7 @@ import {
  *   GET|POST /api/community/marketing       (admin session required; broadcast campaigns)
  *   GET|POST /api/community/gomry-admin     (admin session required; Gomry application queue)
  *   POST   /api/community/gomry-webhook     (Gomry deliveries; shared secret in ?secret=)
+ *   GET|POST /api/community/agent           (the agent API; vercel.json rewrites /api/agent/applications/* here)
  * The segment after /community/ arrives as req.query.action.
  * (Mirror of server/routes/community.js used by the local express server.)
  */
@@ -1784,6 +1787,20 @@ async function handleGomryAdmin(req, res) {
   }
 }
 
+/**
+ * The agent API (server/utils/agentApi.js) — the same New York queue for an AI
+ * agent with one bearer key. Served from this function because the Hobby plan's
+ * 12-function cap is already reached: vercel.json rewrites
+ * /api/agent/applications[/:id[/:op]] onto /api/community/agent?id=&op=.
+ */
+const handleAgent = createAgentApi({
+  CommunityProfile,
+  WhatsAppSender,
+  AgentAction,
+  AgentApproval,
+  syncMember: syncMemberFromApplication,
+});
+
 const GOMRY_WEBHOOK_CHANNELS = new Set(['application', 'contact']);
 
 /**
@@ -1868,9 +1885,11 @@ async function handleGomryWebhook(req, res) {
 /**
  * Sync one accepted application into an NYC member. Shared by both channels.
  *
- * Returns {email, created} when it acted, else null.
+ * Returns {email, created} when it acted, else null. `profileOnly` stops after
+ * the profile upsert: the agent API runs the welcome, invite and chapter-list
+ * steps itself, keyed on which of them have happened rather than on this insert.
  */
-async function syncMemberFromApplication(application, { event = null, contact = null } = {}) {
+async function syncMemberFromApplication(application, { event = null, contact = null, profileOnly = false } = {}) {
   if (String(application.status || '').toLowerCase() !== 'accepted') return null;
   if (!isNycApplication(application)) return null;
 
@@ -1887,16 +1906,19 @@ async function syncMemberFromApplication(application, { event = null, contact = 
   if (event) {
     await GomryWebhookEvent.updateOne({ _id: event._id }, { $set: { processedAt: new Date() } });
   }
+  if (profileOnly) return { email, created: result.upsertedCount > 0 };
 
   // Gomry acceptance is the whole approval now, so the member has no idea a
   // profile exists until we say so. Only on a genuine insert, and the helper
-  // refuses anyone already emailed.
+  // refuses anyone already emailed. An agent approval with notifyApplicant=false
+  // is recorded before Gomry is written, so its webhook delivery stays quiet too.
   const profile = await CommunityProfile.findOne({ email })
     .select('firstName lastName email claimEmailCount lastClaimEmailAt whatsappInviteSentAt')
     .lean();
-  if (result.upsertedCount > 0 && profile) {
+  const silent = await AgentApproval.exists({ applicationId: application.id, notifyApplicant: false });
+  if (!silent && result.upsertedCount > 0 && profile) {
     const outcome = await sendMemberWelcome({ profile, model: CommunityProfile });
-    console.log(`GomryWebhook: welcome email for ${email} -> ${outcome}`);
+    console.log(`GomryWebhook: welcome email for application ${application.id} -> ${outcome}`);
   }
 
   // The direct add almost never passes (privacy settings), and WhatsApp
@@ -1915,7 +1937,7 @@ async function syncMemberFromApplication(application, { event = null, contact = 
       email,
       model: WhatsAppSender,
     });
-    console.log(`GomryWebhook: whatsapp invite DM for ${email} -> ${dm}`);
+    console.log(`GomryWebhook: whatsapp invite DM for application ${application.id} -> ${dm}`);
     if (dm === 'queued') console.log(`GomryWebhook: whatsapp sender -> ${await startInviteSender()}`);
   }
   // MCP-only and the one call that dies on a revoked token, so it goes last.
@@ -1923,7 +1945,7 @@ async function syncMemberFromApplication(application, { event = null, contact = 
     try {
       await addContactsToNycList([application.contact_id]);
     } catch (error) {
-      console.warn(`GomryWebhook: chapter-list add failed for ${email}: ${error.message}`);
+      console.warn(`GomryWebhook: chapter-list add failed for application ${application.id}: ${error.message}`);
     }
   }
 
@@ -2008,6 +2030,7 @@ export default async function handler(req, res) {
       case 'unsubscribe': return await handleUnsubscribe(req, res);
       case 'gomry-admin': return await handleGomryAdmin(req, res);
       case 'gomry-webhook': return await handleGomryWebhook(req, res);
+      case 'agent': return await handleAgent(req, res, { id: req.query.id, op: req.query.op });
       default: return res.status(404).json({ success: false, message: 'Not found' });
     }
   } catch (error) {

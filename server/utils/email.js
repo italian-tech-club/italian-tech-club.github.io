@@ -15,9 +15,11 @@ export const BCC_EMAILS = (process.env.MEMBER_EMAIL_BCC || '')
   .map((address) => address.trim())
   .filter(Boolean);
 
+const SEND_TIMEOUT_MS = 10 * 1000;
+
 /**
  * Send an email via the Resend REST API. Returns false (without throwing)
- * when RESEND_API_KEY is missing or the API call fails.
+ * when RESEND_API_KEY is missing or the API call fails or times out.
  *
  * Pass `bcc: BCC_EMAILS` to copy the configured admin addresses — see the
  * warning on that constant before doing so.
@@ -28,22 +30,31 @@ export async function sendEmail({ to, subject, html, replyTo, bcc = [], headers 
     return false;
   }
 
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      from: FROM_EMAIL,
-      to: [to],
-      subject,
-      html,
-      ...(replyTo ? { reply_to: replyTo } : {}),
-      ...(bcc?.length ? { bcc } : {}),
-      ...(headers ? { headers } : {}),
-    }),
-  });
+  let response;
+  try {
+    response = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${process.env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from: FROM_EMAIL,
+        to: [to],
+        subject,
+        html,
+        ...(replyTo ? { reply_to: replyTo } : {}),
+        ...(bcc?.length ? { bcc } : {}),
+        ...(headers ? { headers } : {}),
+      }),
+      // fetch has no default timeout; a stalled Resend call would hold the
+      // caller (an approval, a webhook) until the platform kills it.
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    });
+  } catch (error) {
+    console.error('Resend API unreachable:', error.message);
+    return false;
+  }
 
   if (!response.ok) {
     console.error('Resend API error:', response.status, await response.text());
