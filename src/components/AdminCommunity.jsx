@@ -61,6 +61,9 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [busyId, setBusyId] = useState(null);
+  // A failed approve/reject shows beside its row. A native alert() would
+  // block the tab, and browser agents cannot dismiss it.
+  const [actionNote, setActionNote] = useState(null); // { id, text }
   const [overrides, setOverrides] = useState({}); // requestId -> manual profileId
 
   // Members-tab state
@@ -97,6 +100,7 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
 
   const act = async (id, body_) => {
     setBusyId(id);
+    setActionNote(null);
     try {
       const response = await fetch(`${API_URL}/api/community/admin`, {
         method: 'POST',
@@ -106,12 +110,12 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
       if (response.status === 401) return onUnauthorized();
       const data = await response.json();
       if (!data.success) {
-        alert(data.message || 'Action failed');
+        setActionNote({ id, text: data.message || 'Action failed' });
         return;
       }
       await fetchData();
     } catch {
-      alert('Could not reach the server.');
+      setActionNote({ id, text: 'Could not reach the server.' });
     } finally {
       setBusyId(null);
     }
@@ -160,8 +164,11 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
     setSelected(next);
   };
 
+  // Selected ids can outlive a roster refresh, so count only members still listed.
+  const claimIds = members.filter((m) => selected.has(m._id)).map((m) => m._id);
+
   const sendClaim = async () => {
-    const ids = members.filter((m) => selected.has(m._id)).map((m) => m._id);
+    const ids = claimIds;
     if (ids.length === 0) return;
     setSending(true);
     setSendMsg('');
@@ -323,15 +330,15 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
               </div>
 
               <ConfirmButton
-                question={`Send the claim email to ${selected.size} member${selected.size === 1 ? '' : 's'}?`}
+                question={`Send the claim email to ${claimIds.length} member${claimIds.length === 1 ? '' : 's'}?`}
                 confirmLabel="Yes, send"
                 tone="primary"
                 onConfirm={sendClaim}
-                disabled={sending || selected.size === 0}
+                disabled={sending || claimIds.length === 0}
                 className="flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-bold bg-itc-green text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
               >
                 {sending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
-                Send to {selected.size} selected
+                Send to {claimIds.length} selected
               </ConfirmButton>
 
               {sendMsg && <span className="text-sm text-slate-600 dark:text-slate-300">{sendMsg}</span>}
@@ -524,6 +531,9 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
                       </ConfirmButton>
                     </div>
                   </div>
+                  {actionNote?.id === p._id && (
+                    <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{actionNote.text}</p>
+                  )}
                 </div>
               ))}
             </div>
@@ -599,6 +609,9 @@ const AdminCommunity = ({ authHeaders, onUnauthorized }) => {
                         <X className="w-4 h-4" /> Reject
                       </ConfirmButton>
                     </div>
+                    {actionNote?.id === r._id && (
+                      <p role="alert" className="mt-2 text-xs text-red-600 dark:text-red-400">{actionNote.text}</p>
+                    )}
                   </div>
                 );
               })}

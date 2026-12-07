@@ -9,7 +9,7 @@
     "test:marketing": "node --test tests/marketing.test.js",
     "test:whatsapp": "node --test tests/whatsapp.test.js",
     "test:marketing-ui": "node tests/marketing-browser.mjs",
-    "test:gomry-ui": "node tests/gomry-browser.mjs",
+    "test:admin-ui": "node tests/admin-confirm-browser.mjs",
     "preview": "vite preview",
     "server": "node server/index.js",
     "dev:all": "concurrently \"npm run dev\" \"npm run server\"",

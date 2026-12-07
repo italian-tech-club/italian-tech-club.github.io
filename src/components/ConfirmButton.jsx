@@ -34,13 +34,16 @@ export default function ConfirmButton({
   }
 
   return (
+    // Bounded and wrapping: rows keep their action column at its natural
+    // width, so one long line (an event title in the question) would push the
+    // buttons off the card.
     <span
       role="group"
       aria-label={question}
-      className="inline-flex flex-wrap items-center gap-2"
+      className="inline-flex flex-wrap items-center justify-end gap-2 max-w-[min(18rem,60vw)]"
       onKeyDown={(event) => { if (event.key === 'Escape') setArmed(false); }}
     >
-      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">{question}</span>
+      <span className="basis-full text-right text-xs font-semibold text-slate-700 dark:text-slate-200 break-words">{question}</span>
       <button
         type="button"
         autoFocus
