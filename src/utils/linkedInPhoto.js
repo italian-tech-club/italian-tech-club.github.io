@@ -4,12 +4,19 @@
  * A browser agent can read the LinkedIn page, but it can't drag between tabs,
  * its clipboard writes stall, and its tools redact signed URLs — and the
  * photo's address carries its signature in the query string. So the LinkedIn
- * tab sends itself to /admin with the address in the URL fragment, which never
+ * tab sends itself to /admin with the photo in the URL fragment, which never
  * leaves the browser, and the application whose LinkedIn matches picks it up.
+ *
+ * The photo travels as the image itself, not its address. media.licdn.com lets
+ * linkedin.com read its bytes but sends no CORS header to any other site, so
+ * neither our admin page nor our server can be relied on to download it (the
+ * server got 403s). The LinkedIn tab can, so it shrinks the photo to an 800px
+ * JPEG there. Only if that fails does the address go instead.
  */
 
 const FRAGMENT_KEY = 'linkedin-photo';
 const PHOTO_URL = /^https:\/\/media\.licdn\.com\//i;
+const PHOTO_DATA = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
 /** `fabio-rossi` from any form of a profile link, or '' when it isn't one. */
 export const linkedInSlug = (value) => {
@@ -24,8 +31,8 @@ export const linkedInSlug = (value) => {
 
 /**
  * Reads a hand-off from the current URL and removes it, so a reload doesn't
- * repeat it. Only a media.licdn.com address is taken: the panel never shows a
- * photo from anywhere else on the strength of a link.
+ * repeat it. Takes an image (data URL) or a media.licdn.com address, never a
+ * link to anywhere else; either way it only fills a box until "use".
  */
 export const takePhotoHandoff = () => {
   const params = new URLSearchParams(window.location.hash.slice(1));
@@ -33,7 +40,7 @@ export const takePhotoHandoff = () => {
   if (!photo) return null;
   window.history.replaceState(null, '', window.location.pathname + window.location.search);
   const profile = linkedInSlug(params.get('profile'));
-  return PHOTO_URL.test(photo) && profile ? { photo, profile } : null;
+  return (PHOTO_DATA.test(photo) || PHOTO_URL.test(photo)) && profile ? { photo, profile } : null;
 };
 
 /**
@@ -51,7 +58,20 @@ export const photoHandoffScript = (adminUrl) => `(async () => {
   let img;
   for (let i = 0; i < 10 && !(img = find()); i += 1) await new Promise((r) => setTimeout(r, 800));
   if (!img) return 'No profile photo on this page.';
-  location.href = '${adminUrl}#${FRAGMENT_KEY}=' + encodeURIComponent(img.currentSrc)
+  let photo = img.currentSrc;
+  try {
+    const response = await fetch(photo, { credentials: 'omit' });
+    const bitmap = await createImageBitmap(await response.blob());
+    const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    photo = canvas.toDataURL('image/jpeg', 0.85);
+  } catch {
+    // Fall back to the address; the admin side shows any error.
+  }
+  location.href = '${adminUrl}#${FRAGMENT_KEY}=' + encodeURIComponent(photo)
     + '&profile=' + encodeURIComponent(location.pathname);
   return 'Photo sent to the admin panel.';
 })()`;
