@@ -8,6 +8,7 @@ import { ConnectRequest } from '../models/ConnectRequest.js';
 import { ProfileView } from '../models/ProfileView.js';
 import { nextSequence } from '../models/Counter.js';
 import GomryWebhookEvent from '../models/GomryWebhookEvent.js';
+import WhatsAppSender from '../models/WhatsAppSender.js';
 import MarketingCampaign from '../models/MarketingCampaign.js';
 import MarketingDelivery from '../models/MarketingDelivery.js';
 import { recordConversion, recordCampaignUnsubscribe } from '../utils/marketingAnalytics.js';
@@ -20,7 +21,7 @@ import {
 } from '../utils/gomry.js';
 import { resolveProfilePhoto, photoUpdate } from '../utils/profilePhoto.js';
 import { sendMemberWelcome } from '../utils/memberWelcome.js';
-import { sendGroupInviteDm } from '../utils/whatsapp.js';
+import { queueGroupInviteDm } from '../utils/whatsapp.js';
 import { sendEmail, sendEmailBatch, magicLinkHtml, campaignHtml, fillTemplate, SITE_URL } from '../utils/email.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
@@ -1052,23 +1053,19 @@ async function syncMemberFromApplication(application, { event = null, contact = 
   }
 
   // The direct add almost never passes (privacy settings), and WhatsApp
-  // itself falls back to DMing the invite link, so skip the add and DM the
-  // link straight away. Guarded by whatsappInviteSentAt because the contact
-  // webhook arrives in bursts and the admin panel also syncs inline. It runs
-  // for pre-existing profiles too, not just fresh inserts, so a seeded member
-  // who later gets accepted still gets the DM, and a failed send stays
-  // unstamped, so the next delivery retries it.
+  // itself falls back to DMing the invite link, so skip the add and queue the
+  // link DM instead. The free Render sender wakes, reconnects with auth state
+  // from MongoDB, sends, and stamps whatsappInviteSentAt. Guarded by
+  // whatsappInviteSentAt plus a unique job per profile because the contact
+  // webhook arrives in bursts and the admin panel also syncs inline.
   if (profile && !profile.whatsappInviteSentAt) {
-    const dm = await sendGroupInviteDm({
+    const dm = await queueGroupInviteDm({
       phone: plainAnswer(application, 'whatsapp'),
       firstName: profile.firstName,
+      profileId: profile._id,
+      email,
+      model: WhatsAppSender,
     });
-    if (dm === 'sent') {
-      await CommunityProfile.updateOne(
-        { _id: profile._id },
-        { $set: { whatsappInviteSentAt: new Date() } },
-      );
-    }
     console.log(`GomryWebhook: whatsapp invite DM for ${email} -> ${dm}`);
   }
   // MCP-only and the one call that dies on a revoked token, so it goes last.

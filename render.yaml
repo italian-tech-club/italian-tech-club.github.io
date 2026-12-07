@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: itc-whatsapp-sender
+    runtime: node
+    plan: free
+    rootDir: whatsapp-sender
+    buildCommand: npm ci --omit=dev --ignore-scripts
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGODB_URI
+        sync: false
+      - key: SENDER_SECRET
+        sync: false
+      - key: WHATSAPP_SENDER_COLLECTION
+        value: whatsapp_sender

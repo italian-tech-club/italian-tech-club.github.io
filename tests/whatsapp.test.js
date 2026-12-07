@@ -1,20 +1,34 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import {
+  countDueWhatsAppInvites,
+  inviteText,
+  normalizeNumber,
+  queueGroupInviteDm,
+} from '../server/utils/whatsapp.js';
 
-// The module reads its Evolution env at import time, so each group imports
-// it fresh with a query string after setting (or clearing) the env.
-const unconfigured = () => import('../server/utils/whatsapp.js?unconfigured');
-const configured = () => import('../server/utils/whatsapp.js?configured');
+function fakeModel({ upsertedCount = 1 } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async updateOne(filter, update, options) {
+      calls.push({ filter, update, options });
+      return { upsertedCount };
+    },
+    async countDocuments(filter) {
+      calls.push({ countFilter: filter });
+      return 3;
+    },
+  };
+}
 
-test('normalizeNumber strips the + and keeps digits only', async () => {
-  const { normalizeNumber } = await unconfigured();
+test('normalizeNumber strips the + and keeps digits only', () => {
   assert.equal(normalizeNumber('+1 347 445 1649'), '13474451649');
   assert.equal(normalizeNumber('+39 347 1234567'), '393471234567');
   assert.equal(normalizeNumber('13474451649'), '13474451649');
 });
 
-test('normalizeNumber rejects numbers without a country code', async () => {
-  const { normalizeNumber } = await unconfigured();
+test('normalizeNumber rejects numbers without a country code', () => {
   // 10 digits with no country code: US and Italian mobiles are both 10
   // digits, so there is no safe default to prepend.
   assert.equal(normalizeNumber('3474451649'), null);
@@ -23,65 +37,80 @@ test('normalizeNumber rejects numbers without a country code', async () => {
   assert.equal(normalizeNumber(undefined), '');
 });
 
-test('sendGroupInviteDm skips cleanly when Evolution is not configured', async () => {
-  delete process.env.EVOLUTION_API_URL;
-  delete process.env.EVOLUTION_API_KEY;
-  delete process.env.EVOLUTION_INSTANCE;
-  const { sendGroupInviteDm } = await unconfigured();
-  assert.equal(
-    await sendGroupInviteDm({ phone: '+1 347 445 1649', firstName: 'Fabio' }),
-    'skipped-not-configured',
-  );
+test('inviteText greets by first name and carries the group link', () => {
+  assert.match(inviteText('Fabio'), /^Ciao Fabio!/);
+  assert.match(inviteText('Fabio'), /chat\.whatsapp\.com\/CllWSRvWX49GbLT7dGlSTm/);
+  assert.match(inviteText(), /^Ciao! Benvenuto/);
 });
 
-test('sendGroupInviteDm sends digits-only with the invite link', async () => {
-  process.env.EVOLUTION_API_URL = 'https://evo.example.test';
-  process.env.EVOLUTION_API_KEY = 'test-key';
-  process.env.EVOLUTION_INSTANCE = 'itc-nyc';
-
+test('queueGroupInviteDm enqueues one job and wakes the Render sender', async () => {
+  process.env.WHATSAPP_SENDER_URL = 'https://sender.example.test/';
+  process.env.WHATSAPP_SENDER_SECRET = 'test-secret';
   let captured;
   globalThis.fetch = async (url, opts) => {
-    captured = { url, body: JSON.parse(opts.body) };
-    return { status: 201, ok: true };
+    captured = { url, opts };
+    return { status: 202, ok: true };
   };
 
-  const { sendGroupInviteDm } = await configured();
-  assert.equal(
-    await sendGroupInviteDm({ phone: '+1 347 445 1649', firstName: 'Fabio' }),
-    'sent',
-  );
-  assert.equal(captured.url, 'https://evo.example.test/message/sendText/itc-nyc');
-  assert.equal(captured.body.number, '13474451649');
-  assert.match(captured.body.text, /Ciao Fabio!/);
-  assert.match(captured.body.text, /chat\.whatsapp\.com\/CllWSRvWX49GbLT7dGlSTm/);
+  const model = fakeModel();
+  const result = await queueGroupInviteDm({
+    phone: '+1 347 445 1649',
+    firstName: 'Fabio',
+    profileId: 'profile-1',
+    email: 'fabio@example.test',
+    model,
+  });
+
+  assert.equal(result, 'queued');
+  assert.equal(model.calls.length, 1);
+  assert.deepEqual(model.calls[0].filter, { kind: 'job', profileId: 'profile-1' });
+  assert.equal(model.calls[0].update.$setOnInsert.phone, '13474451649');
+  assert.match(model.calls[0].update.$setOnInsert.text, /Ciao Fabio!/);
+  assert.equal(captured.url, 'https://sender.example.test/wake');
+  assert.equal(captured.opts.headers['x-sender-secret'], 'test-secret');
 });
 
-test('sendGroupInviteDm greets without a name and rejects bad numbers', async () => {
-  let captured;
-  globalThis.fetch = async (url, opts) => {
-    captured = { body: JSON.parse(opts.body) };
-    return { status: 201, ok: true };
+test('queueGroupInviteDm dedupes by profile and rejects bad numbers', async () => {
+  delete process.env.WHATSAPP_SENDER_URL;
+  delete process.env.WHATSAPP_SENDER_SECRET;
+  const model = fakeModel({ upsertedCount: 0 });
+
+  assert.equal(await queueGroupInviteDm({
+    phone: '+1 347 445 1649',
+    firstName: 'Fabio',
+    profileId: 'profile-1',
+    model,
+  }), 'already-queued');
+  assert.equal(await queueGroupInviteDm({
+    phone: '3474451649',
+    profileId: 'profile-1',
+    model,
+  }), 'skipped-bad-number');
+  assert.equal(await queueGroupInviteDm({
+    phone: '',
+    profileId: 'profile-1',
+    model,
+  }), 'skipped-no-number');
+});
+
+test('queueGroupInviteDm reports enqueue failures without throwing', async () => {
+  const model = {
+    async updateOne() {
+      throw new Error('mongo down');
+    },
   };
-
-  const { sendGroupInviteDm } = await configured();
-  assert.equal(await sendGroupInviteDm({ phone: '+1 347 445 1649' }), 'sent');
-  assert.match(captured.body.text, /^Ciao! Benvenuto/);
-  assert.equal(
-    await sendGroupInviteDm({ phone: '3474451649', firstName: 'Fabio' }),
-    'skipped-bad-number',
-  );
-  assert.equal(
-    await sendGroupInviteDm({ phone: '', firstName: 'Fabio' }),
-    'skipped-no-number',
-  );
+  assert.equal(await queueGroupInviteDm({
+    phone: '+1 347 445 1649',
+    profileId: 'profile-1',
+    model,
+  }), 'failed');
 });
 
-test('sendGroupInviteDm reports a failed send without throwing', async () => {
-  globalThis.fetch = async () => ({ status: 500, ok: false, text: async () => 'boom' });
-
-  const { sendGroupInviteDm } = await configured();
-  assert.equal(
-    await sendGroupInviteDm({ phone: '+1 347 445 1649', firstName: 'Fabio' }),
-    'failed',
-  );
+test('countDueWhatsAppInvites only counts due retryable jobs', async () => {
+  const model = fakeModel();
+  const now = new Date('2026-12-07T14:00:00Z');
+  assert.equal(await countDueWhatsAppInvites(model, now), 3);
+  assert.equal(model.calls[0].countFilter.kind, 'job');
+  assert.deepEqual(model.calls[0].countFilter.status, { $in: ['pending', 'failed'] });
+  assert.deepEqual(model.calls[0].countFilter.attempts, { $lt: 5 });
 });

@@ -22,7 +22,7 @@ import {
 } from '../../server/utils/gomry.js';
 import { resolveProfilePhoto, photoUpdate } from '../../server/utils/profilePhoto.js';
 import { sendMemberWelcome } from '../../server/utils/memberWelcome.js';
-import { sendGroupInviteDm } from '../../server/utils/whatsapp.js';
+import { queueGroupInviteDm, countDueWhatsAppInvites, wakeWhatsAppSender } from '../../server/utils/whatsapp.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
   sendCampaign, sendCampaignTest, PREVIEW_RECIPIENT,
@@ -44,6 +44,7 @@ import {
  *   GET|POST /api/community/marketing       (admin session required; broadcast campaigns)
  *   GET|POST /api/community/gomry-admin     (admin session required; Gomry application queue)
  *   POST   /api/community/gomry-webhook     (Gomry deliveries; shared secret in ?secret=)
+ *   GET    /api/community/whatsapp-cron     (daily Vercel Cron; wakes Render sender if DMs are due)
  * The segment after /community/ arrives as req.query.action.
  * (Mirror of server/routes/community.js used by the local express server.)
  */
@@ -251,6 +252,29 @@ const marketingEventSchema = new mongoose.Schema({
   poster: String,
 }, { collection: 'events', strict: false });
 
+// Mirror of server/models/WhatsAppSender.js: one collection for queued invite
+// DMs and the Render sender's Baileys auth state.
+const whatsAppSenderSchema = new mongoose.Schema({
+  kind: { type: String, enum: ['job', 'auth', 'pairing'], required: true, index: true },
+  key: { type: String, default: null },
+  value: { type: mongoose.Schema.Types.Mixed, default: null },
+  profileId: { type: mongoose.Schema.Types.ObjectId, default: null },
+  email: { type: String, lowercase: true, trim: true, default: null },
+  firstName: { type: String, trim: true, default: '' },
+  phone: { type: String, default: null },
+  text: { type: String, default: null },
+  status: { type: String, enum: ['pending', 'sending', 'sent', 'failed', 'skipped'], default: 'pending' },
+  attempts: { type: Number, default: 0 },
+  lastError: { type: String, default: null },
+  lockedAt: { type: Date, default: null },
+  nextAttemptAt: { type: Date, default: null },
+  sentAt: { type: Date, default: null },
+  expiresAt: { type: Date, default: null },
+}, { timestamps: true, collection: 'whatsapp_sender' });
+whatsAppSenderSchema.index({ kind: 1, key: 1 }, { unique: true, partialFilterExpression: { key: { $type: 'string' } } });
+whatsAppSenderSchema.index({ kind: 1, profileId: 1 }, { unique: true, partialFilterExpression: { kind: 'job', profileId: { $type: 'objectId' } } });
+whatsAppSenderSchema.index({ kind: 1, status: 1, createdAt: 1 });
+
 const CommunityProfile = mongoose.models.CommunityProfile || mongoose.model('CommunityProfile', communityProfileSchema);
 const MarketingCampaign = mongoose.models.MarketingCampaign || mongoose.model('MarketingCampaign', marketingCampaignSchema);
 const Event = mongoose.models.Event || mongoose.model('Event', marketingEventSchema);
@@ -261,6 +285,7 @@ const ConnectRequest = mongoose.models.ConnectRequest || mongoose.model('Connect
 const ProfileView = mongoose.models.ProfileView || mongoose.model('ProfileView', profileViewSchema);
 const Counter = mongoose.models.Counter || mongoose.model('Counter', counterSchema);
 const GomryWebhookEvent = mongoose.models.GomryWebhookEvent || mongoose.model('GomryWebhookEvent', gomryWebhookEventSchema);
+const WhatsAppSender = mongoose.models.WhatsAppSender || mongoose.model('WhatsAppSender', whatsAppSenderSchema);
 
 const MANAGE_TOKEN_TTL_MS = 60 * 60 * 1000; // 60 minutes
 const EMAIL_CHANGE_TTL_MS = 60 * 60 * 1000; // 60 minutes
@@ -1876,23 +1901,19 @@ async function syncMemberFromApplication(application, { event = null, contact = 
   }
 
   // The direct add almost never passes (privacy settings), and WhatsApp
-  // itself falls back to DMing the invite link, so skip the add and DM the
-  // link straight away. Guarded by whatsappInviteSentAt because the contact
-  // webhook arrives in bursts and the admin panel also syncs inline. It runs
-  // for pre-existing profiles too, not just fresh inserts, so a seeded member
-  // who later gets accepted still gets the DM, and a failed send stays
-  // unstamped, so the next delivery retries it.
+  // itself falls back to DMing the invite link, so skip the add and queue the
+  // link DM instead. The free Render sender wakes, reconnects with auth state
+  // from MongoDB, sends, and stamps whatsappInviteSentAt. Guarded by
+  // whatsappInviteSentAt plus a unique job per profile because the contact
+  // webhook arrives in bursts and the admin panel also syncs inline.
   if (profile && !profile.whatsappInviteSentAt) {
-    const dm = await sendGroupInviteDm({
+    const dm = await queueGroupInviteDm({
       phone: plainAnswer(application, 'whatsapp'),
       firstName: profile.firstName,
+      profileId: profile._id,
+      email,
+      model: WhatsAppSender,
     });
-    if (dm === 'sent') {
-      await CommunityProfile.updateOne(
-        { _id: profile._id },
-        { $set: { whatsappInviteSentAt: new Date() } },
-      );
-    }
     console.log(`GomryWebhook: whatsapp invite DM for ${email} -> ${dm}`);
   }
   // MCP-only and the one call that dies on a revoked token, so it goes last.
@@ -1957,6 +1978,23 @@ async function applyContactDelivery(payload, event) {
   return syncMemberFromApplication(application, { event, contact: { img } });
 }
 
+/**
+ * Daily backstop for queued WhatsApp invite DMs.
+ *
+ * Approvals already wake the Render sender, but a wake can be lost while the
+ * free service cold-starts. This cron only wakes it again when due jobs exist,
+ * so quiet days cost nothing and do not disturb the sleeping sender.
+ */
+async function handleWhatsAppCron(req, res) {
+  const cronSecret = process.env.CRON_SECRET || '';
+  if (cronSecret && req.headers.authorization !== `Bearer ${cronSecret}`) {
+    return res.status(401).json({ success: false, message: 'Unauthorized' });
+  }
+  const due = await countDueWhatsAppInvites(WhatsAppSender);
+  const wake = due > 0 ? await wakeWhatsAppSender() : 'not-needed';
+  return res.status(200).json({ success: true, due, wake });
+}
+
 export default async function handler(req, res) {
   // CORS headers
   res.setHeader('Access-Control-Allow-Credentials', 'true');
@@ -1987,6 +2025,7 @@ export default async function handler(req, res) {
       case 'unsubscribe': return await handleUnsubscribe(req, res);
       case 'gomry-admin': return await handleGomryAdmin(req, res);
       case 'gomry-webhook': return await handleGomryWebhook(req, res);
+      case 'whatsapp-cron': return await handleWhatsAppCron(req, res);
       default: return res.status(404).json({ success: false, message: 'Not found' });
     }
   } catch (error) {
