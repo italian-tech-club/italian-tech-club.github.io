@@ -22,7 +22,7 @@ import {
 } from '../../server/utils/gomry.js';
 import { resolveProfilePhoto, photoUpdate } from '../../server/utils/profilePhoto.js';
 import { sendMemberWelcome } from '../../server/utils/memberWelcome.js';
-import { sendGroupInviteDm } from '../../server/utils/whatsapp.js';
+import { queueGroupInviteDm } from '../../server/utils/whatsapp.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
   sendCampaign, sendCampaignTest, PREVIEW_RECIPIENT,
@@ -251,6 +251,29 @@ const marketingEventSchema = new mongoose.Schema({
   poster: String,
 }, { collection: 'events', strict: false });
 
+// Mirror of server/models/WhatsAppSender.js: one collection for queued invite
+// DMs and the sender's Baileys auth state.
+const whatsAppSenderSchema = new mongoose.Schema({
+  kind: { type: String, enum: ['job', 'auth', 'pairing'], required: true, index: true },
+  key: { type: String, default: null },
+  value: { type: mongoose.Schema.Types.Mixed, default: null },
+  profileId: { type: mongoose.Schema.Types.ObjectId, default: null },
+  email: { type: String, lowercase: true, trim: true, default: null },
+  firstName: { type: String, trim: true, default: '' },
+  phone: { type: String, default: null },
+  text: { type: String, default: null },
+  status: { type: String, enum: ['pending', 'sending', 'sent', 'failed', 'skipped'], default: 'pending' },
+  attempts: { type: Number, default: 0 },
+  lastError: { type: String, default: null },
+  lockedAt: { type: Date, default: null },
+  nextAttemptAt: { type: Date, default: null },
+  sentAt: { type: Date, default: null },
+  expiresAt: { type: Date, default: null },
+}, { timestamps: true, collection: 'whatsapp_sender' });
+whatsAppSenderSchema.index({ kind: 1, key: 1 }, { unique: true, partialFilterExpression: { key: { $type: 'string' } } });
+whatsAppSenderSchema.index({ kind: 1, profileId: 1 }, { unique: true, partialFilterExpression: { kind: 'job', profileId: { $type: 'objectId' } } });
+whatsAppSenderSchema.index({ kind: 1, status: 1, createdAt: 1 });
+
 const CommunityProfile = mongoose.models.CommunityProfile || mongoose.model('CommunityProfile', communityProfileSchema);
 const MarketingCampaign = mongoose.models.MarketingCampaign || mongoose.model('MarketingCampaign', marketingCampaignSchema);
 const Event = mongoose.models.Event || mongoose.model('Event', marketingEventSchema);
@@ -261,6 +284,7 @@ const ConnectRequest = mongoose.models.ConnectRequest || mongoose.model('Connect
 const ProfileView = mongoose.models.ProfileView || mongoose.model('ProfileView', profileViewSchema);
 const Counter = mongoose.models.Counter || mongoose.model('Counter', counterSchema);
 const GomryWebhookEvent = mongoose.models.GomryWebhookEvent || mongoose.model('GomryWebhookEvent', gomryWebhookEventSchema);
+const WhatsAppSender = mongoose.models.WhatsAppSender || mongoose.model('WhatsAppSender', whatsAppSenderSchema);
 
 const MANAGE_TOKEN_TTL_MS = 60 * 60 * 1000; // 60 minutes
 const EMAIL_CHANGE_TTL_MS = 60 * 60 * 1000; // 60 minutes
@@ -1876,23 +1900,21 @@ async function syncMemberFromApplication(application, { event = null, contact = 
   }
 
   // The direct add almost never passes (privacy settings), and WhatsApp
-  // itself falls back to DMing the invite link, so skip the add and DM the
-  // link straight away. Guarded by whatsappInviteSentAt because the contact
-  // webhook arrives in bursts and the admin panel also syncs inline. It runs
-  // for pre-existing profiles too, not just fresh inserts, so a seeded member
-  // who later gets accepted still gets the DM, and a failed send stays
-  // unstamped, so the next delivery retries it.
-  if (profile && !profile.whatsappInviteSentAt) {
-    const dm = await sendGroupInviteDm({
+  // itself falls back to DMing the invite link, so skip the add and queue the
+  // link DM instead. The scheduled sender (whatsapp-sender/run.js, a GitHub
+  // Action every 30 minutes) sends it and stamps whatsappInviteSentAt.
+  // Only on a genuine insert, like the welcome email: members who predate the
+  // sender are already in the group, and Gomry re-sends their contact
+  // deliveries on unrelated edits. The job is unique per profile, so webhook
+  // bursts and the admin panel's inline sync cannot queue it twice.
+  if (result.upsertedCount > 0 && profile && !profile.whatsappInviteSentAt) {
+    const dm = await queueGroupInviteDm({
       phone: plainAnswer(application, 'whatsapp'),
       firstName: profile.firstName,
+      profileId: profile._id,
+      email,
+      model: WhatsAppSender,
     });
-    if (dm === 'sent') {
-      await CommunityProfile.updateOne(
-        { _id: profile._id },
-        { $set: { whatsappInviteSentAt: new Date() } },
-      );
-    }
     console.log(`GomryWebhook: whatsapp invite DM for ${email} -> ${dm}`);
   }
   // MCP-only and the one call that dies on a revoked token, so it goes last.
@@ -1940,14 +1962,12 @@ async function applyContactDelivery(payload, event) {
   // one thing worth taking from a repeat delivery is `img`: an approval made in
   // the admin panel creates the profile before Gomry has an avatar to send, so
   // this is where that photo finally arrives.
-  const known = await CommunityProfile.findOne({ gomryContactId: contactId }).select('_id profilePic whatsappInviteSentAt').lean();
+  const known = await CommunityProfile.findOne({ gomryContactId: contactId }).select('_id profilePic').lean();
   if (known) {
     if (!known.profilePic && typeof img === 'string' && img.startsWith('http')) {
       await CommunityProfile.updateOne({ _id: known._id }, { $set: { profilePic: img } });
     }
-    // A failed or skipped invite DM stays unstamped: fall through to the
-    // sync below, which retries it, instead of returning here.
-    if (known.whatsappInviteSentAt) return null;
+    return null;
   }
 
   const application = await acceptedApplicationForContact(contactId);

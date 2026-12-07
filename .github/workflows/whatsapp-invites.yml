@@ -1,0 +1,51 @@
+# Sends the WhatsApp group-invite DMs the site queues on approval.
+# See whatsapp-sender/README.md. Free: standard runners cost nothing on a public repo.
+name: WhatsApp invites
+
+on:
+  schedule:
+    - cron: '7,37 * * * *'   # send due DMs; exits in seconds when the queue is empty
+    - cron: '23 13 * * *'    # daily keepalive: WhatsApp unlinks devices offline for 30 days
+  workflow_dispatch:
+    inputs:
+      keepalive:
+        description: Connect even if no DM is due
+        type: boolean
+        default: false
+
+# One WhatsApp connection at a time: two runs would knock each other offline.
+concurrency:
+  group: whatsapp-sender
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    defaults:
+      run:
+        working-directory: whatsapp-sender
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: whatsapp-sender/package-lock.json
+      - run: npm ci --omit=dev --ignore-scripts
+      - run: node run.js
+        env:
+          MONGODB_URI: ${{ secrets.MONGODB_URI }}
+          WA_AUTH_KEY: ${{ secrets.WA_AUTH_KEY }}
+          KEEPALIVE: ${{ github.event.schedule == '23 13 * * *' || inputs.keepalive == true }}
+      # GitHub pauses scheduled workflows after 60 days without a commit on a
+      # public repo. Re-enabling through the API restarts that count, the same
+      # trick keepalive actions use. Runs even when the send step failed.
+      - if: ${{ !cancelled() && github.event.schedule == '23 13 * * *' }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/whatsapp-invites.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

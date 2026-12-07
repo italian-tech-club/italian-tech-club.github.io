@@ -1,0 +1,22 @@
+{
+  "name": "itc-whatsapp-sender",
+  "private": true,
+  "version": "0.2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=20.12"
+  },
+  "scripts": {
+    "start": "node run.js",
+    "keepalive": "node run.js --keepalive",
+    "pair": "node pair.js",
+    "send-test": "node send-test.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "baileys": "^7.1.0",
+    "mongodb": "^7.0.0",
+    "pino": "^9.0.0",
+    "qrcode": "^1.5.4"
+  }
+}
