@@ -12,6 +12,7 @@ import AdminGomry from './AdminGomry';
 import AdminMarketing from './AdminMarketing';
 import { getAdminSession, setAdminSession, clearAdminSession } from '../lib/adminSession';
 import { getMemberSession, clearMemberSession } from '../lib/memberSession';
+import ConfirmButton from './ConfirmButton';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -1033,8 +1034,6 @@ const AdminEvents = () => {
   };
 
   const handleDelete = async (event) => {
-    if (!window.confirm(`Delete "${event.title}" (${event.date})? This cannot be undone.`)) return;
-
     setDeletingId(event._id);
     try {
       const response = await fetch(`${API_URL}/api/events?id=${event._id}`, {
@@ -1221,14 +1220,16 @@ const AdminEvents = () => {
                   >
                     {editLoadingId === event._id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Pencil className="w-4 h-4" />}
                   </button>
-                  <button
-                    onClick={() => handleDelete(event)}
+                  <ConfirmButton
+                    question={`Delete "${event.title}" (${event.date})? This cannot be undone.`}
+                    confirmLabel="Yes, delete"
+                    onConfirm={() => handleDelete(event)}
                     disabled={deletingId === event._id}
                     className="p-2.5 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-itc-red transition-colors disabled:opacity-50"
                     title="Delete"
                   >
                     {deletingId === event._id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                  </button>
+                  </ConfirmButton>
                 </div>
               </div>
             ))}
