@@ -1,11 +1,13 @@
 /**
  * WhatsApp group-invite DM queue.
  *
- * The site only enqueues. The send happens in whatsapp-sender/run.js, which a
- * scheduled GitHub Action runs every 30 minutes: it reconnects to WhatsApp with
- * Baileys auth state stored in MongoDB, drains this queue, stamps
- * whatsappInviteSentAt, and disconnects. Vercel functions cannot hold a
- * WhatsApp Web session, and an Action on a public repo costs nothing.
+ * The site only enqueues. The send happens in whatsapp-sender/run.js, a GitHub
+ * Action: it reconnects to WhatsApp with Baileys auth state stored in MongoDB,
+ * drains this queue, stamps whatsappInviteSentAt, and disconnects. Vercel
+ * functions cannot hold a WhatsApp Web session, and an Action on a public repo
+ * costs nothing. The site starts that Action as soon as it queues a DM
+ * (startInviteSender); the Action's own schedule is only the retry backstop,
+ * because GitHub fires schedules late or not at all.
  *
  * Deliberately free of mongoose: callers pass the WhatsAppSender model, so both
  * the express route and the Vercel function can import it without
@@ -34,6 +36,11 @@ export function normalizeNumber(phone) {
   if (digits.length < 11 || digits.length > 15) return null;
   return digits;
 }
+
+// The workflow file in this repo; the token is a fine-grained PAT limited to
+// this repository with Actions: read and write, set in Vercel.
+const SENDER_DISPATCH_URL = 'https://api.github.com/repos/italian-tech-club/italian-tech-club.github.io/actions/workflows/whatsapp-invites.yml/dispatches';
+const DISPATCH_TIMEOUT_MS = 5000;
 
 export const inviteText = (firstName) => `Ciao${firstName ? ` ${firstName}` : ''}! Benvenuto/a nell'Italian Tech Club NYC 🎉\n\nEntra nel gruppo WhatsApp della community qui: ${GROUP_INVITE_URL}`;
 
@@ -71,6 +78,34 @@ export async function queueGroupInviteDm({ phone, firstName, profileId, email, m
     return result.upsertedCount > 0 ? 'queued' : 'already-queued';
   } catch (error) {
     console.error('queueGroupInviteDm failed:', error.message);
+    return 'failed';
+  }
+}
+
+/**
+ * Start the sender Action now instead of waiting for its schedule.
+ *
+ * Returns 'started', 'no-token' (GH_DISPATCH_TOKEN unset, e.g. local dev),
+ * 'failed-<status>' or 'failed'. Never throws: the DM is already queued, and
+ * the next run of any kind sends it.
+ */
+export async function startInviteSender({ token = process.env.GH_DISPATCH_TOKEN, fetchImpl = fetch } = {}) {
+  if (!token) return 'no-token';
+  try {
+    const response = await fetchImpl(SENDER_DISPATCH_URL, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'itc-nyc-site',
+      },
+      body: JSON.stringify({ ref: 'main' }),
+      signal: AbortSignal.timeout(DISPATCH_TIMEOUT_MS),
+    });
+    return response.ok ? 'started' : `failed-${response.status}`;
+  } catch (error) {
+    console.error('startInviteSender failed:', error.message);
     return 'failed';
   }
 }

@@ -22,7 +22,7 @@ import {
 } from '../../server/utils/gomry.js';
 import { resolveProfilePhoto, photoUpdate } from '../../server/utils/profilePhoto.js';
 import { sendMemberWelcome } from '../../server/utils/memberWelcome.js';
-import { queueGroupInviteDm } from '../../server/utils/whatsapp.js';
+import { queueGroupInviteDm, startInviteSender } from '../../server/utils/whatsapp.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
   sendCampaign, sendCampaignTest, PREVIEW_RECIPIENT,
@@ -1901,8 +1901,8 @@ async function syncMemberFromApplication(application, { event = null, contact = 
 
   // The direct add almost never passes (privacy settings), and WhatsApp
   // itself falls back to DMing the invite link, so skip the add and queue the
-  // link DM instead. The scheduled sender (whatsapp-sender/run.js, a GitHub
-  // Action every 30 minutes) sends it and stamps whatsappInviteSentAt.
+  // link DM instead, and start the sender (whatsapp-sender/run.js, a GitHub
+  // Action) so it goes out within a minute and stamps whatsappInviteSentAt.
   // Only on a genuine insert, like the welcome email: members who predate the
   // sender are already in the group, and Gomry re-sends their contact
   // deliveries on unrelated edits. The job is unique per profile, so webhook
@@ -1916,6 +1916,7 @@ async function syncMemberFromApplication(application, { event = null, contact = 
       model: WhatsAppSender,
     });
     console.log(`GomryWebhook: whatsapp invite DM for ${email} -> ${dm}`);
+    if (dm === 'queued') console.log(`GomryWebhook: whatsapp sender -> ${await startInviteSender()}`);
   }
   // MCP-only and the one call that dies on a revoked token, so it goes last.
   if (application.contact_id) {

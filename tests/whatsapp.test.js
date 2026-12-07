@@ -4,6 +4,7 @@ import {
   inviteText,
   normalizeNumber,
   queueGroupInviteDm,
+  startInviteSender,
 } from '../server/utils/whatsapp.js';
 import { renderMemberWelcome } from '../server/utils/memberWelcome.js';
 
@@ -101,4 +102,30 @@ test('welcome email carries the WhatsApp group link', () => {
   });
   assert.match(html, /href="https:\/\/chat\.whatsapp\.com\/CllWSRvWX49GbLT7dGlSTm/);
   assert.match(html, /Ciao Fabio!/);
+});
+
+test('startInviteSender does nothing without a token', async () => {
+  let called = false;
+  const outcome = await startInviteSender({ token: '', fetchImpl: async () => { called = true; } });
+  assert.equal(outcome, 'no-token');
+  assert.equal(called, false);
+});
+
+test('startInviteSender dispatches the sender workflow on main', async () => {
+  const calls = [];
+  const outcome = await startInviteSender({
+    token: 'tok',
+    fetchImpl: async (url, init) => { calls.push({ url, init }); return { ok: true, status: 204 }; },
+  });
+  assert.equal(outcome, 'started');
+  assert.equal(calls.length, 1);
+  assert.match(calls[0].url, /\/repos\/italian-tech-club\/italian-tech-club\.github\.io\/actions\/workflows\/whatsapp-invites\.yml\/dispatches$/);
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer tok');
+  assert.deepEqual(JSON.parse(calls[0].init.body), { ref: 'main' });
+});
+
+test('startInviteSender reports a refused or failed dispatch without throwing', async () => {
+  assert.equal(await startInviteSender({ token: 'tok', fetchImpl: async () => ({ ok: false, status: 401 }) }), 'failed-401');
+  assert.equal(await startInviteSender({ token: 'tok', fetchImpl: async () => { throw new Error('offline'); } }), 'failed');
 });
