@@ -9,12 +9,6 @@
       "maxDuration": 60
     }
   },
-  "crons": [
-    {
-      "path": "/api/community/whatsapp-cron",
-      "schedule": "0 14 * * *"
-    }
-  ],
   "rewrites": [
     { "source": "/m/:slug/card.jpg", "destination": "/api/community/card?slug=:slug&format=jpg" },
     { "source": "/e/:id/poster.jpg", "destination": "/api/events?id=:id&format=poster" },

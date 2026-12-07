@@ -1,5 +1,6 @@
 const STALE_LOCK_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
+const RETRY_DELAY_MS = 60 * 60 * 1000;
 
 export async function ensureSenderIndexes(collection) {
   await Promise.all([
@@ -76,7 +77,24 @@ export async function markJobFailed(collection, job, error, now = new Date()) {
         status: 'failed',
         lockedAt: null,
         lastError: String(error?.message || error || 'send failed').slice(0, 500),
-        nextAttemptAt: exhausted ? null : new Date(now.getTime() + 60 * 60 * 1000),
+        nextAttemptAt: exhausted ? null : new Date(now.getTime() + RETRY_DELAY_MS),
+        updatedAt: now,
+      },
+    },
+  );
+  return exhausted;
+}
+
+/** A failure no retry can fix, such as a number that is not on WhatsApp. */
+export async function markJobSkipped(collection, job, error, now = new Date()) {
+  await collection.updateOne(
+    { _id: job._id },
+    {
+      $set: {
+        status: 'skipped',
+        lockedAt: null,
+        lastError: String(error?.message || error).slice(0, 500),
+        nextAttemptAt: null,
         updatedAt: now,
       },
     },
@@ -87,8 +105,10 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Drain due invite jobs through an already-connected WhatsApp socket.
- * sendMessage(job) must throw on failure. Jobs are claimed one at a time so a
- * crash mid-batch leaves at most one stale lock, which later becomes due.
+ * sendMessage(job) must throw on failure, with `permanent: true` when a retry
+ * cannot help. Jobs are claimed one at a time so a crash mid-batch leaves at
+ * most one stale lock, which later becomes due. `gaveUp` counts jobs that just
+ * used their last attempt: those members will not get the DM without a human.
  */
 export async function processJobs({
   collection,
@@ -98,8 +118,7 @@ export async function processJobs({
   delayMs = 1500,
   now = () => new Date(),
 }) {
-  let sent = 0;
-  let failed = 0;
+  const result = { sent: 0, failed: 0, skipped: 0, gaveUp: 0 };
 
   for (let i = 0; i < limit; i += 1) {
     const job = await claimNextJob(collection, now());
@@ -107,15 +126,21 @@ export async function processJobs({
     try {
       await sendMessage(job);
       await markJobSent(collection, profiles, job, now());
-      sent += 1;
+      result.sent += 1;
     } catch (error) {
-      await markJobFailed(collection, job, error, now());
-      failed += 1;
+      if (error?.permanent) {
+        await markJobSkipped(collection, job, error, now());
+        result.skipped += 1;
+      } else if (await markJobFailed(collection, job, error, now())) {
+        result.gaveUp += 1;
+      } else {
+        result.failed += 1;
+      }
     }
     if (delayMs > 0) await sleep(delayMs);
   }
 
-  return { sent, failed };
+  return result;
 }
 
 export async function countDueJobs(collection, now = new Date()) {

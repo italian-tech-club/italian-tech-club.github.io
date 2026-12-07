@@ -1,38 +1,70 @@
+import crypto from 'node:crypto';
 import { BufferJSON, initAuthCreds, proto } from 'baileys';
 
 /**
  * Baileys auth state backed by the whatsapp_sender Mongo collection.
  *
- * Render's free disk is ephemeral and the service sleeps, so credentials and
+ * Each scheduled run starts on a fresh GitHub runner, so credentials and
  * signal keys cannot live in files. They live beside the invite jobs in one
- * collection as { kind: 'auth', key, value } documents. Values are
- * BufferJSON strings because Baileys state contains Buffers.
+ * collection as { kind: 'auth', key, value } documents.
+ *
+ * Values are encrypted with WA_AUTH_KEY (AES-256-GCM). The session is as good
+ * as the WhatsApp account itself, and the site's database credentials sit in
+ * Vercel; the key lives only in the GitHub secret and the local .env, so a
+ * leaked database alone does not hand over the account.
  */
-export async function useMongoAuthState(collection) {
-  async function writeData(data, key) {
-    const value = JSON.stringify(data, BufferJSON.replacer);
+
+const SEALED_PREFIX = 'v1:';
+
+export function loadAuthKey(raw = process.env.WA_AUTH_KEY) {
+  const key = Buffer.from(String(raw || ''), 'base64');
+  if (key.length !== 32) {
+    throw new Error('WA_AUTH_KEY must be 32 random bytes in base64 (openssl rand -base64 32)');
+  }
+  return key;
+}
+
+export function seal(text, key) {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const body = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
+  return SEALED_PREFIX + [iv, cipher.getAuthTag(), body].map((b) => b.toString('base64')).join(':');
+}
+
+export function unseal(value, key) {
+  const [iv, tag, body] = String(value).slice(SEALED_PREFIX.length).split(':').map((p) => Buffer.from(p, 'base64'));
+  try {
+    const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+    decipher.setAuthTag(tag);
+    return Buffer.concat([decipher.update(body), decipher.final()]).toString('utf8');
+  } catch {
+    throw new Error('WA_AUTH_KEY does not match the stored WhatsApp session; re-link with `npm run pair -- --force`');
+  }
+}
+
+export async function useMongoAuthState(collection, key = loadAuthKey()) {
+  async function writeData(data, name) {
+    const value = seal(JSON.stringify(data, BufferJSON.replacer), key);
     await collection.updateOne(
-      { kind: 'auth', key },
+      { kind: 'auth', key: name },
       {
-        $set: { kind: 'auth', key, value, updatedAt: new Date() },
+        $set: { kind: 'auth', key: name, value, updatedAt: new Date() },
         $setOnInsert: { createdAt: new Date() },
       },
       { upsert: true },
     );
   }
 
-  async function readData(key) {
-    const doc = await collection.findOne({ kind: 'auth', key });
+  // A value that does not decrypt throws rather than reading as empty: an
+  // empty creds read would mint fresh ones and overwrite the linked session.
+  async function readData(name) {
+    const doc = await collection.findOne({ kind: 'auth', key: name });
     if (!doc?.value) return null;
-    try {
-      return JSON.parse(doc.value, BufferJSON.reviver);
-    } catch {
-      return null;
-    }
+    return JSON.parse(unseal(doc.value, key), BufferJSON.reviver);
   }
 
-  async function removeData(key) {
-    await collection.deleteOne({ kind: 'auth', key });
+  async function removeData(name) {
+    await collection.deleteOne({ kind: 'auth', key: name });
   }
 
   let creds = await readData('creds');
@@ -75,12 +107,13 @@ export async function useMongoAuthState(collection) {
   };
 }
 
-export async function readRegisteredFlag(collection) {
+/** The stored Baileys creds, or null before the first pairing. */
+export async function readCreds(collection, key = loadAuthKey()) {
   const doc = await collection.findOne({ kind: 'auth', key: 'creds' });
-  if (!doc?.value) return false;
-  try {
-    return Boolean(JSON.parse(doc.value, BufferJSON.reviver)?.registered);
-  } catch {
-    return false;
-  }
+  if (!doc?.value) return null;
+  return JSON.parse(unseal(doc.value, key), BufferJSON.reviver);
+}
+
+export async function readRegisteredFlag(collection, key = loadAuthKey()) {
+  return Boolean((await readCreds(collection, key))?.registered);
 }

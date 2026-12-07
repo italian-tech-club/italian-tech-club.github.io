@@ -22,7 +22,7 @@ import {
 } from '../../server/utils/gomry.js';
 import { resolveProfilePhoto, photoUpdate } from '../../server/utils/profilePhoto.js';
 import { sendMemberWelcome } from '../../server/utils/memberWelcome.js';
-import { queueGroupInviteDm, countDueWhatsAppInvites, wakeWhatsAppSender } from '../../server/utils/whatsapp.js';
+import { queueGroupInviteDm } from '../../server/utils/whatsapp.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
   sendCampaign, sendCampaignTest, PREVIEW_RECIPIENT,
@@ -44,7 +44,6 @@ import {
  *   GET|POST /api/community/marketing       (admin session required; broadcast campaigns)
  *   GET|POST /api/community/gomry-admin     (admin session required; Gomry application queue)
  *   POST   /api/community/gomry-webhook     (Gomry deliveries; shared secret in ?secret=)
- *   GET    /api/community/whatsapp-cron     (daily Vercel Cron; wakes Render sender if DMs are due)
  * The segment after /community/ arrives as req.query.action.
  * (Mirror of server/routes/community.js used by the local express server.)
  */
@@ -253,7 +252,7 @@ const marketingEventSchema = new mongoose.Schema({
 }, { collection: 'events', strict: false });
 
 // Mirror of server/models/WhatsAppSender.js: one collection for queued invite
-// DMs and the Render sender's Baileys auth state.
+// DMs and the sender's Baileys auth state.
 const whatsAppSenderSchema = new mongoose.Schema({
   kind: { type: String, enum: ['job', 'auth', 'pairing'], required: true, index: true },
   key: { type: String, default: null },
@@ -1902,11 +1901,13 @@ async function syncMemberFromApplication(application, { event = null, contact = 
 
   // The direct add almost never passes (privacy settings), and WhatsApp
   // itself falls back to DMing the invite link, so skip the add and queue the
-  // link DM instead. The free Render sender wakes, reconnects with auth state
-  // from MongoDB, sends, and stamps whatsappInviteSentAt. Guarded by
-  // whatsappInviteSentAt plus a unique job per profile because the contact
-  // webhook arrives in bursts and the admin panel also syncs inline.
-  if (profile && !profile.whatsappInviteSentAt) {
+  // link DM instead. The scheduled sender (whatsapp-sender/run.js, a GitHub
+  // Action every 30 minutes) sends it and stamps whatsappInviteSentAt.
+  // Only on a genuine insert, like the welcome email: members who predate the
+  // sender are already in the group, and Gomry re-sends their contact
+  // deliveries on unrelated edits. The job is unique per profile, so webhook
+  // bursts and the admin panel's inline sync cannot queue it twice.
+  if (result.upsertedCount > 0 && profile && !profile.whatsappInviteSentAt) {
     const dm = await queueGroupInviteDm({
       phone: plainAnswer(application, 'whatsapp'),
       firstName: profile.firstName,
@@ -1961,14 +1962,12 @@ async function applyContactDelivery(payload, event) {
   // one thing worth taking from a repeat delivery is `img`: an approval made in
   // the admin panel creates the profile before Gomry has an avatar to send, so
   // this is where that photo finally arrives.
-  const known = await CommunityProfile.findOne({ gomryContactId: contactId }).select('_id profilePic whatsappInviteSentAt').lean();
+  const known = await CommunityProfile.findOne({ gomryContactId: contactId }).select('_id profilePic').lean();
   if (known) {
     if (!known.profilePic && typeof img === 'string' && img.startsWith('http')) {
       await CommunityProfile.updateOne({ _id: known._id }, { $set: { profilePic: img } });
     }
-    // A failed or skipped invite DM stays unstamped: fall through to the
-    // sync below, which retries it, instead of returning here.
-    if (known.whatsappInviteSentAt) return null;
+    return null;
   }
 
   const application = await acceptedApplicationForContact(contactId);
@@ -1976,23 +1975,6 @@ async function applyContactDelivery(payload, event) {
 
   // A contact delivery carries `img`, which an application one doesn't.
   return syncMemberFromApplication(application, { event, contact: { img } });
-}
-
-/**
- * Daily backstop for queued WhatsApp invite DMs.
- *
- * Approvals already wake the Render sender, but a wake can be lost while the
- * free service cold-starts. This cron only wakes it again when due jobs exist,
- * so quiet days cost nothing and do not disturb the sleeping sender.
- */
-async function handleWhatsAppCron(req, res) {
-  const cronSecret = process.env.CRON_SECRET || '';
-  if (cronSecret && req.headers.authorization !== `Bearer ${cronSecret}`) {
-    return res.status(401).json({ success: false, message: 'Unauthorized' });
-  }
-  const due = await countDueWhatsAppInvites(WhatsAppSender);
-  const wake = due > 0 ? await wakeWhatsAppSender() : 'not-needed';
-  return res.status(200).json({ success: true, due, wake });
 }
 
 export default async function handler(req, res) {
@@ -2025,7 +2007,6 @@ export default async function handler(req, res) {
       case 'unsubscribe': return await handleUnsubscribe(req, res);
       case 'gomry-admin': return await handleGomryAdmin(req, res);
       case 'gomry-webhook': return await handleGomryWebhook(req, res);
-      case 'whatsapp-cron': return await handleWhatsAppCron(req, res);
       default: return res.status(404).json({ success: false, message: 'Not found' });
     }
   } catch (error) {

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import crypto from 'node:crypto';
 import { readRegisteredFlag, useMongoAuthState } from '../authState.js';
+
+process.env.WA_AUTH_KEY = crypto.randomBytes(32).toString('base64');
 
 function fakeCollection() {
   const docs = new Map();
@@ -53,4 +56,28 @@ test('mongo auth state persists creds and signal keys in one collection', async 
 
   await auth.clearAuth();
   assert.equal(collection.docs.size, 0);
+});
+
+test('auth values are encrypted at rest and refuse the wrong key', async () => {
+  const collection = fakeCollection();
+  const auth = await useMongoAuthState(collection);
+  auth.state.creds.registered = true;
+  await auth.saveCreds();
+
+  const stored = collection.docs.get('auth:creds').value;
+  assert.match(stored, /^v1:/);
+  assert.doesNotMatch(stored, /registered|noiseKey/);
+
+  const otherKey = crypto.randomBytes(32);
+  await assert.rejects(readRegisteredFlag(collection, otherKey), /does not match/);
+  await assert.rejects(useMongoAuthState(collection, otherKey), /does not match/);
+});
+
+test('a missing or short WA_AUTH_KEY is refused', async () => {
+  const saved = process.env.WA_AUTH_KEY;
+  for (const bad of ['', 'short']) {
+    process.env.WA_AUTH_KEY = bad;
+    await assert.rejects(useMongoAuthState(fakeCollection()), /WA_AUTH_KEY must be 32/);
+  }
+  process.env.WA_AUTH_KEY = saved;
 });

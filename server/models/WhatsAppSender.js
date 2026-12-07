@@ -1,17 +1,12 @@
 import mongoose from 'mongoose';
 
 /**
- * One collection for the free Render WhatsApp sender.
+ * One collection for the WhatsApp invite sender (whatsapp-sender/).
  *
- * It holds three kinds of documents:
- * - job:     one queued group-invite DM per approved member
- * - auth:    Baileys credentials and signal keys, so the sender can sleep on
- *            Render's free tier and reconnect without a new QR scan
- * - pairing: short-lived pairing state shown by the sender's /pair page
- *
- * Keeping auth and jobs together is deliberate: the sender is a tiny separate
- * service, and one collection is enough for it to wake, reconnect, drain the
- * queue, and go back to sleep.
+ * - job:  one queued group-invite DM per approved member
+ * - auth: Baileys credentials and signal keys, so each scheduled run
+ *         reconnects without a new QR scan. Whoever reads these can act as
+ *         the linked WhatsApp account: never log or export them.
  */
 const whatsAppSenderSchema = new mongoose.Schema({
   kind: {

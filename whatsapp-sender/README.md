@@ -1,49 +1,59 @@
 # ITC WhatsApp sender
 
-Tiny Baileys sender for Italian Tech Club NYC group-invite DMs. It is built
-for Render's free web service: it sleeps when idle, wakes on `/wake`, reconnects
-to WhatsApp using auth state stored in MongoDB, drains queued invite jobs, and
-then goes back to sleep.
+Sends the WhatsApp group-invite DM to each approved Italian Tech Club NYC
+member. No server: a scheduled GitHub Action
+(`.github/workflows/whatsapp-invites.yml`) runs `run.js` every 30 minutes. It
+reconnects to WhatsApp with the session stored in MongoDB, sends the due DMs,
+and disconnects. Standard runners are free on a public repo.
 
-## Mongo collection
+The welcome email already carries the group link, so this DM is a second
+nudge, not the only way in.
 
-Everything lives in one collection, `whatsapp_sender`:
+## How it flows
 
-- `kind: "job"` documents are queued invite DMs, unique per member profile.
-- `kind: "auth"` documents are Baileys credentials and signal keys.
-- Pairing state is kept in memory and shown on the protected `/pair` page.
+1. Gomry acceptance → the site's webhook creates the profile, sends the welcome
+   email, and queues one `kind: "job"` document in `whatsapp_sender`. Only
+   for newly created members: people who predate the sender are not DMed.
+2. Within ~30 minutes the Action runs `run.js`, sends the DM, and stamps
+   `CommunityProfile.whatsappInviteSentAt`.
+3. A daily keepalive run connects even with an empty queue, because WhatsApp
+   unlinks a companion device that stays offline for 30 days.
 
-The site enqueues jobs on approval and stamps `whatsappInviteSentAt` only after
-this sender confirms the WhatsApp send.
+## One-time setup
 
-## Render setup
+1. Repo → Settings → Secrets and variables → Actions, two repository secrets:
+   - `MONGODB_URI`: the same database as the site.
+   - `WA_AUTH_KEY`: `openssl rand -base64 32`. Put the same value in the
+     site's `.env` (not in Vercel: the site never reads the session).
+2. Link WhatsApp from your own machine (reads both from `../.env`):
 
-1. Create a Render Blueprint from this repository, or a free Web Service with
-   root directory `whatsapp-sender`.
-2. Build command: `npm ci --omit=dev --ignore-scripts`
-3. Start command: `npm start`
-4. Environment variables:
-   - `MONGODB_URI`: same MongoDB database as the site.
-   - `SENDER_SECRET`: long random secret, shared with Vercel.
-   - `WHATSAPP_SENDER_COLLECTION`: optional, defaults to `whatsapp_sender`.
-5. In Vercel, set:
-   - `WHATSAPP_SENDER_URL`: the Render service URL, no trailing slash.
-   - `WHATSAPP_SENDER_SECRET`: same value as Render `SENDER_SECRET`.
-   - `CRON_SECRET`: optional but recommended for the daily Vercel Cron.
-6. Open `https://<render-service>/pair?secret=<SENDER_SECRET>` and scan the QR
-   with WhatsApp > Linked devices > Link a device.
+   ```sh
+   cd whatsapp-sender && npm ci && npm run pair
+   ```
 
-## Endpoints
+   Scan the terminal QR in WhatsApp → Linked devices → Link a device.
+3. `npm run send-test` sends the real invite DM to your own number through
+   the production path; `npm run send-test -- +39 ...` sends it to another.
+4. Actions → WhatsApp invites → Run workflow, with keepalive ticked, to check
+   the session works from GitHub.
 
-- `GET /health`: public health check.
-- `GET /pair?secret=...`: QR pairing page.
-- `GET /status` with `x-sender-secret`: connection and due-job count.
-- `POST /wake` with `x-sender-secret`: start reconnecting and draining.
-- `POST /process` with `x-sender-secret`: wait for connection, drain, report.
+## When it breaks
 
-## Notes
+A failed scheduled run emails the workflow's owner. `run.js` exits 1 when:
+
+- WhatsApp unlinked the device: run `npm run pair -- --force` again.
+- A member's DM used its last of 5 attempts: their job has `status: "failed"`
+  and a `lastError`. Send the link by hand.
+
+A number WhatsApp does not know is marked `status: "skipped"` straight away,
+without retries. The admin panel's DM-pending count shows who never got one.
+
+## Risks
 
 This is an unofficial WhatsApp Web linked-device session on Giuseppe's personal
-number. It can break if WhatsApp changes the protocol, and the number carries
-the usual automation risk. The confirmation email still carries the group
-invite link, so this DM is a reminder channel, not the only path into the group.
+number (Baileys). WhatsApp protocol changes can break it, and the number
+carries the usual automation risk. The `kind: "auth"` documents are that
+session, encrypted with `WA_AUTH_KEY`: the database alone is not enough to
+act as the account, the key is needed too. Run logs are public, so the sender
+prints counts only and keeps Baileys silent. To cut it off at any time:
+WhatsApp → Linked devices → log out "Italian Tech Club".

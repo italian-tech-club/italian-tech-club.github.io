@@ -15,6 +15,7 @@
  */
 import crypto from 'crypto';
 import { sendEmail, campaignHtml, fillTemplate, SITE_URL, BCC_EMAILS } from './email.js';
+import { GROUP_INVITE_URL } from './whatsapp.js';
 
 // Matches APPROVAL_TOKEN_TTL_MS in the community route — the sign-in link in an
 // acceptance email is good for a week.
@@ -28,6 +29,8 @@ const BODY = `Ciao {{firstName}}!
 Your application to the Italian Tech Club was accepted — benvenuto/a nella community di New York! 🎉
 
 We've already created your member profile from your application, so there's nothing to fill in. Claim it to make it live in the member directory, browse the other members, and start connecting.
+
+Join the community WhatsApp group too: <a href="${GROUP_INVITE_URL}">${GROUP_INVITE_URL}</a>
 
 Click below to sign in and claim your profile. The link expires in 7 days.`;
 

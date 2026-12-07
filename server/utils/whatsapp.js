@@ -1,21 +1,19 @@
 /**
  * WhatsApp group-invite DM queue.
  *
- * The actual send happens in the tiny Render service under whatsapp-sender/.
- * It sleeps on Render's free tier, wakes when there is work, reconnects to
- * WhatsApp with Baileys auth state stored in MongoDB, drains this queue, and
- * goes back to sleep. That keeps hosting free without asking Vercel to hold a
- * persistent WhatsApp Web session, which serverless functions cannot do.
+ * The site only enqueues. The send happens in whatsapp-sender/run.js, which a
+ * scheduled GitHub Action runs every 30 minutes: it reconnects to WhatsApp with
+ * Baileys auth state stored in MongoDB, drains this queue, stamps
+ * whatsappInviteSentAt, and disconnects. Vercel functions cannot hold a
+ * WhatsApp Web session, and an Action on a public repo costs nothing.
  *
- * This module only enqueues and wakes. It is deliberately free of mongoose:
- * callers pass the WhatsAppSender model, so both the express route and the
- * Vercel function can import it without model-registration collisions.
+ * Deliberately free of mongoose: callers pass the WhatsAppSender model, so both
+ * the express route and the Vercel function can import it without
+ * model-registration collisions.
  */
 
-const GROUP_INVITE_URL = process.env.WHATSAPP_GROUP_INVITE_URL
+export const GROUP_INVITE_URL = process.env.WHATSAPP_GROUP_INVITE_URL
   || 'https://chat.whatsapp.com/CllWSRvWX49GbLT7dGlSTm?mode=gi_t';
-
-const WAKE_TIMEOUT_MS = 2500;
 
 /**
  * Normalise a free-text WhatsApp number.
@@ -40,34 +38,7 @@ export function normalizeNumber(phone) {
 export const inviteText = (firstName) => `Ciao${firstName ? ` ${firstName}` : ''}! Benvenuto/a nell'Italian Tech Club NYC 🎉\n\nEntra nel gruppo WhatsApp della community qui: ${GROUP_INVITE_URL}`;
 
 /**
- * Wake the Render sender without waiting for it to finish.
- *
- * A cold start takes about a minute, far longer than an approval webhook
- * should block. The wake request only has to reach Render and start the
- * container; on boot the sender processes pending jobs by itself. A client
- * timeout here is therefore not a failure.
- */
-export async function wakeWhatsAppSender() {
-  const url = (process.env.WHATSAPP_SENDER_URL || '').replace(/\/$/, '');
-  const secret = process.env.WHATSAPP_SENDER_SECRET || '';
-  if (!url || !secret) return 'skipped-not-configured';
-
-  try {
-    await fetch(`${url}/wake`, {
-      method: 'POST',
-      headers: { 'x-sender-secret': secret },
-      signal: AbortSignal.timeout(WAKE_TIMEOUT_MS),
-    });
-    return 'wake-sent';
-  } catch {
-    // Cold starts and client timeouts are expected. The daily cron is the
-    // backstop if this wake never lands.
-    return 'wake-attempted';
-  }
-}
-
-/**
- * Queue one invite DM for an approved member and wake the sender.
+ * Queue one invite DM for an approved member.
  *
  * Returns 'queued', 'already-queued', 'skipped-no-number',
  * 'skipped-bad-number', or 'failed'. Never throws: a WhatsApp problem must
@@ -97,20 +68,9 @@ export async function queueGroupInviteDm({ phone, firstName, profileId, email, m
       },
       { upsert: true },
     );
-    await wakeWhatsAppSender();
     return result.upsertedCount > 0 ? 'queued' : 'already-queued';
   } catch (error) {
     console.error('queueGroupInviteDm failed:', error.message);
     return 'failed';
   }
-}
-
-/** Pending invite jobs that are due for an attempt. Used by the daily cron. */
-export async function countDueWhatsAppInvites(model, now = new Date()) {
-  return model.countDocuments({
-    kind: 'job',
-    status: { $in: ['pending', 'failed'] },
-    attempts: { $lt: 5 },
-    $or: [{ nextAttemptAt: null }, { nextAttemptAt: { $lte: now } }],
-  });
 }
