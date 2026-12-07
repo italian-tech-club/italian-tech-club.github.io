@@ -141,7 +141,8 @@ try {
   assert.deepEqual(saved.map((p) => [p.profileId, p.profilePicUrl]), [['m2', PHOTO_URL]]);
 
   // The agent route for photos: a script on the LinkedIn tab finds the profile
-  // photo (not the nav-bar or sidebar avatars) and brings it to the card.
+  // photo (not the nav-bar or sidebar avatars), downloads it there — only
+  // linkedin.com may read media.licdn.com — and brings the image to the card.
   const avatar = (name, size) => `https://media.licdn.com/dms/image/v2/${name}/profile-displayphoto-shrink_${size}_${size}/0/1?e=2&t=sig`;
   const TOP_CARD = avatar('giulia', 800);
   const linkedInPage = (withPhoto) => `<!doctype html><body style="margin:0">
@@ -159,6 +160,11 @@ try {
   agent.on('pageerror', (error) => errors.push(error.message));
   agent.on('dialog', async (dialog) => { dialogs.push(dialog.message()); await dialog.dismiss(); });
   await blockPhotos(agent);
+  let linkedInServesPhoto = false;
+  const greenSquare = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAIAAAAlC+aJAAAAeElEQVR4nO3PQQkAMAzAwJqbu4muiD2OQSACLjP3/J0XNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWtCAFjSgBQ1oQQNa0IAWNKAFDWhBA1rQgBY0oAUNaEEDWvDWAlgQEMST5sgnAAAAAElFTkSuQmCC', 'base64');
+  await agent.route((url) => url.href === TOP_CARD, (route) => (linkedInServesPhoto
+    ? route.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': 'https://www.linkedin.com' }, body: greenSquare })
+    : route.fulfill({ status: 403, body: '' })));
   await agent.addInitScript(() => {
     if (location.host === '127.0.0.1:4175') localStorage.setItem('itc_admin_session', JSON.stringify({ token: 't', email: 'admin@example.test' }));
   });
@@ -186,18 +192,28 @@ try {
   assert.equal(await agent.evaluate(script), 'No profile photo on this page.');
   assert.match(agent.url(), /linkedin\.com/);
 
-  await agent.goto('https://www.linkedin.com/in/giulia-neri-1a/');
-  await Promise.all([agent.waitForURL('http://127.0.0.1:4175/admin'), agent.evaluate(script).catch(() => {})]);
-  const giuliaBox = agent.getByRole('textbox', { name: 'Photo URL for Giulia Neri' });
-  await giuliaBox.waitFor();
-  assert.equal(await giuliaBox.inputValue(), TOP_CARD, 'the top-card photo, not the nav or sidebar avatar');
-  assert.equal(new URL(agent.url()).hash, '', 'the hand-off is removed from the address bar');
+  const handOff = async () => {
+    await agent.goto('https://www.linkedin.com/in/giulia-neri-1a/');
+    await Promise.all([agent.waitForURL('http://127.0.0.1:4175/admin'), agent.evaluate(script).catch(() => {})]);
+    const box = agent.getByRole('textbox', { name: 'Photo URL for Giulia Neri' });
+    await agent.getByText('Their LinkedIn photo is in the photo URL box', { exact: false }).waitFor();
+    assert.equal(new URL(agent.url()).hash, '', 'the hand-off is removed from the address bar');
+    return box.inputValue();
+  };
+
+  // If LinkedIn won't hand the bytes over, the address still comes across.
+  assert.equal(await handOff(), TOP_CARD, 'the top-card photo, not the nav or sidebar avatar');
+
+  // Normally the image itself comes across, shrunk to a JPEG on the LinkedIn tab.
+  linkedInServesPhoto = true;
+  const handedOver = await handOff();
+  assert.match(handedOver, /^data:image\/jpeg;base64,/);
   await agent.getByRole('button', { name: 'Use photo URL for Giulia Neri' }).click();
-  await agent.getByText('Image URL held', { exact: false }).waitFor();
+  await agent.getByText('Photo held', { exact: false }).waitFor();
   await agent.getByRole('button', { name: 'Approve', exact: true }).click();
   await agent.getByRole('button', { name: 'Yes, approve' }).click();
   await agent.waitForFunction(() => !document.body.innerText.includes('Giulia Neri'));
-  assert.deepEqual(handoffDecisions.map((d) => [d.applicationId, d.decision, d.profilePicUrl]), [['app-2', 'Accepted', TOP_CARD]]);
+  assert.deepEqual(handoffDecisions.map((d) => [d.applicationId, d.decision, d.profilePic, d.profilePicUrl]), [['app-2', 'Accepted', handedOver, undefined]]);
 
   // A photo for someone with no application here fills nothing in.
   await agent.goto('about:blank');

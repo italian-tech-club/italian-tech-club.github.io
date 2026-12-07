@@ -42,6 +42,9 @@ const looksLikeUrl = (text) => /^https:\/\/\S+$/i.test((text || '').trim());
 
 // The profile page itself can't be fetched (LinkedIn answers servers with 999),
 // and it is the URL an agent is most likely to paste by mistake.
+// What the LinkedIn hand-off puts in the box: the photo itself, already shrunk.
+const isImageData = (text) => /^data:image\/(jpeg|png|webp);base64,/i.test((text || '').trim());
+
 const isLinkedInPage = (text) => /^https:\/\/([a-z]+\.)?linkedin\.com\//i.test((text || '').trim());
 
 const PhotoGrabber = ({
@@ -121,6 +124,11 @@ const PhotoGrabber = ({
   const submitAddress = (event) => {
     event.preventDefault();
     const url = address.trim();
+    if (isImageData(url)) {
+      setAddress('');
+      setArmed(false);
+      return onPhoto({ profilePic: url });
+    }
     if (isLinkedInPage(url)) return fail('That is the profile page — paste the photo\'s own address (https://media.licdn.com/…).');
     if (!looksLikeUrl(url)) return fail('Paste the photo\'s https address (on LinkedIn: https://media.licdn.com/…).');
     setAddress('');

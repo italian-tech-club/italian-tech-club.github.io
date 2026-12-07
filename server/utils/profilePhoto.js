@@ -13,8 +13,9 @@
  * looking at the profile; they copy the image (or drag it out of the tab, which
  * hands over its `media.licdn.com` URL) and the bytes arrive here — either
  * inline as a data URL the browser already compressed, or as a URL this fetches.
- * media.licdn.com serves those renders without a LinkedIn session, which is why
- * the URL path works where reading the profile page does not.
+ * media.licdn.com serves those renders without a LinkedIn session, but not
+ * reliably to a server: approving with a LinkedIn URL has come back 403. The
+ * agent hand-off (src/utils/linkedInPhoto.js) therefore sends image bytes.
  *
  * Deliberately free of mongoose so both the express route and the Vercel
  * function can import it.
@@ -32,9 +33,6 @@ const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/g
 // network. The panel is admin-only, so this guards against a mis-paste rather
 // than an attacker, and a hostname check is the right weight for that.
 const BLOCKED_HOST = /^(localhost$|.*\.local$|\[?::1\]?$|127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i;
-
-/** Bump a LinkedIn displayphoto URL to the largest standard render (800px). */
-const maxRes = (url) => url.replace(/displayphoto-(shrink|scale)_\d+_\d+/g, 'displayphoto-shrink_800_800');
 
 /**
  * Validate a client-supplied `data:` URL. The browser has already downscaled and
@@ -73,10 +71,9 @@ async function fromImageUrl(rawUrl) {
   if (url.protocol !== 'https:') throw new Error('Image URLs must be https.');
   if (BLOCKED_HOST.test(url.hostname)) throw new Error('That host is not allowed.');
 
-  if (/media\.licdn\.com/.test(url.hostname) && /displayphoto-/.test(url.pathname)) {
-    url = new URL(maxRes(url.toString()));
-  }
-
+  // LinkedIn photo URLs are fetched exactly as given. Their `t=` signature
+  // covers the path, so asking for a bigger render (shrink_400 → shrink_800)
+  // gets a 403.
   let response;
   try {
     response = await fetch(url, { signal: AbortSignal.timeout(FETCH_TIMEOUT_MS), redirect: 'follow' });
