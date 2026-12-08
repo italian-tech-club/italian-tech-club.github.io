@@ -1800,6 +1800,7 @@ const handleAgent = createAgentApi({
   AgentApproval,
   AgentPhotoDrop,
   syncMember: syncMemberFromApplication,
+  siteUrl: SITE_URL,
 });
 
 const GOMRY_WEBHOOK_CHANNELS = new Set(['application', 'contact']);

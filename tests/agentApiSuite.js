@@ -795,6 +795,17 @@ export function agentApiSuite(name, load) {
     assert.match(link.body.openUrl, /\/api\/agent\/photo\/[a-f0-9]{64}$/);
     assert.ok(link.body.script.includes(`/agent-photo.html#token=${tokenOf(link)}&linkedin-photo=`));
     assertNoPrivateData(link.body);
+    // The Vercel function links to its own site (production's by default),
+    // not email.js's localhost default.
+    const origin = process.env.SITE_URL || (name === 'vercel' ? 'https://italiantechclubnyc.com' : 'http://localhost:5173');
+    assert.ok(link.body.openUrl.startsWith(`${origin}/api/agent/photo/`), link.body.openUrl);
+    assert.ok(link.body.script.includes(`'${origin}/agent-photo.html#`), 'script targets the same site');
+
+    // Its redirect reveals the LinkedIn profile, so each link handed out is
+    // audited; refused requests hand out nothing.
+    const audit = await models.AgentAction.find({ kind: 'photo-link' }).lean();
+    assert.deepEqual(audit.map((row) => [row.applicationId, row.result]), [[SOFIA, 'link-created']]);
+    assert.ok(!JSON.stringify(audit).includes('sofia-private'), 'the audit row holds no LinkedIn address');
 
     // Opened in the agent's browser, it lands on the applicant's profile and
     // tells LinkedIn nothing about where it came from.
@@ -844,6 +855,23 @@ export function agentApiSuite(name, load) {
     // Refusals do not use the link up; running out of time does.
     await models.AgentPhotoDrop.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
     assert.equal((await photoPage(token, { body: { photo: PHOTO, profile: '/in/sofia-private/' } })).statusCode, 410);
+  });
+
+  test(`${name}: an unset key turns photo links off, and a new key voids the old links and photos`, async () => {
+    const open = tokenOf(await photoLink(SOFIA));
+    const used = tokenOf(await photoLink(SOFIA));
+    assert.equal((await photoPage(used, { body: { photo: PHOTO, profile: '/in/sofia-private/' } })).body.result, 'waiting-for-approval');
+
+    delete process.env.ITC_AGENT_API_KEY;
+    assert.equal((await photoPage(open, { method: 'GET' })).statusCode, 503);
+    assert.equal((await photoPage(open, { body: { photo: PHOTO, profile: '/in/sofia-private/' } })).statusCode, 503);
+
+    const newKey = 'rotated-agent-key-0123456789abcdef';
+    process.env.ITC_AGENT_API_KEY = newKey;
+    assert.equal((await photoPage(open, { method: 'GET' })).statusCode, 410, 'a link made with the old key');
+    const res = await call({ method: 'POST', id: SOFIA, op: 'approve', headers: { authorization: `Bearer ${newKey}` }, body: { notifyApplicant: true } });
+    assert.equal(res.body.result, 'accepted');
+    assert.equal(res.body.photo, 'not-provided', 'a photo dropped under the old key is not used');
   });
 
   test(`${name}: the LinkedIn-tab script and the drop page hand the photo over end to end`, async () => {

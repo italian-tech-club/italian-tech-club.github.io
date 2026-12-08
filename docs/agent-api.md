@@ -11,6 +11,8 @@ without the admin magic link or a browser driving `/admin`.
   (`403 other-hub`) unless the applicant picked the New York hub.
 - **Privacy:** responses never include an email, phone or WhatsApp number, or a
   LinkedIn URL. They carry flags instead: `hasLinkedIn`, `hasWhatsApp`, `hasPhoto`.
+  The one exception is a photo link (below): it redirects to the applicant's
+  LinkedIn profile, and each one handed out is audited.
   Contact details typed into the free-text answers (`motivation`, `special`,
   `referredBy`) are replaced with `[email removed]`, `[phone removed]` or
   `[LinkedIn link removed]`.
@@ -184,8 +186,9 @@ No body needed.
 ```
 
 1. Open `openUrl` in the browser where you are signed in to LinkedIn. It
-   redirects to the applicant's LinkedIn profile. The LinkedIn address itself is
-   never in an API response.
+   redirects to the applicant's LinkedIn profile. The JSON holds no LinkedIn
+   address, but the redirect reveals it, so each link handed out is audited
+   (`kind: "photo-link"`).
 2. Run `script` in that tab. It finds the profile photo, shrinks it to an 800px
    JPEG, and opens `/agent-photo.html` on our site with the photo in the URL
    fragment. That page shows whether the photo was received.
@@ -202,8 +205,10 @@ photo to `POST /api/agent/photo/:token` from our own origin.
 The link works for 30 minutes and takes one photo. A photo from a different
 LinkedIn profile than the applicant's is refused (`409 wrong-profile`), and the
 link stays usable. A dropped photo waits a day for approval. This endpoint
-reads no API key: the token in its path is the credential, and it can only set
-this applicant's photo.
+reads no API key from the request: the token in its path is the credential, and
+it can only set this applicant's photo. An unset key turns it off (`503`) like
+the rest of the API, and rotating the key voids every link and waiting photo
+made with the old one.
 
 ### `POST /api/agent/applications/:id/reject`
 
@@ -246,6 +251,10 @@ or a LinkedIn URL. The same line goes to the Vercel logs:
 ```
 AgentAPI: approve a1B2c3D4e5F6g7H8i9J0 -> accepted (200, 8123ms, notify=true, photo=bytes)
 ```
+
+Each photo link handed out writes an `agent_actions` row too (`kind:
+"photo-link"`, the application id, `result: "link-created"`), because its
+redirect reveals the applicant's LinkedIn profile to whoever holds the key.
 
 Each approval also leaves an `agent_approvals` row: the application id, what
 `notifyApplicant` asked for, the member profile id, and whether the applicant

@@ -18,7 +18,9 @@
  *  - New York only. Every id is re-read from Gomry and refused unless its hub
  *    answer is New York, whatever the caller already knows.
  *  - No contact details. Responses carry no email, phone, WhatsApp number or
- *    LinkedIn URL — only whether one exists.
+ *    LinkedIn URL — only whether one exists. The one exception is a photo
+ *    link, whose redirect lands the agent's browser on the applicant's
+ *    LinkedIn profile; each link handed out is audited.
  *  - Decisions only move Pending applications. Repeating an approval finishes
  *    whatever the first one left undone and repeats nothing that happened;
  *    reversing a decision (rejecting a member, approving a rejection) is
@@ -102,6 +104,14 @@ const ownValue = (map, key) => (typeof key === 'string' && Object.hasOwn(map, ke
 // fetch wherever that leads.
 const PHOTO_URL_HOSTS = ['licdn.com'];
 
+const keyConfigured = (key = process.env.ITC_AGENT_API_KEY) => typeof key === 'string' && key.length >= MIN_KEY_LENGTH;
+
+/**
+ * A short, one-way fingerprint of the configured key. Photo links and the
+ * photos dropped through them carry it, so rotating the key voids them too.
+ */
+const keyFingerprint = () => sha256(process.env.ITC_AGENT_API_KEY || '').toString('hex').slice(0, 16);
+
 /**
  * 'ok', 'missing', 'invalid', or 'unconfigured' for one Authorization header.
  *
@@ -109,7 +119,7 @@ const PHOTO_URL_HOSTS = ['licdn.com'];
  * timingSafeEqual runs in constant time whatever the caller sent.
  */
 export function checkAgentKey(authorization, expected = process.env.ITC_AGENT_API_KEY) {
-  if (typeof expected !== 'string' || expected.length < MIN_KEY_LENGTH) return 'unconfigured';
+  if (!keyConfigured(expected)) return 'unconfigured';
   const match = /^Bearer\s+(\S+)\s*$/i.exec(typeof authorization === 'string' ? authorization : '');
   if (!match) return 'missing';
   return crypto.timingSafeEqual(sha256(match[1]), sha256(expected)) ? 'ok' : 'invalid';
@@ -647,6 +657,7 @@ export function createAgentApi({
         // No photo in the request: use one the agent's browser dropped off.
         dropped = await AgentPhotoDrop.findOne({
           applicationId: id,
+          keyId: keyFingerprint(),
           photo: { $ne: null },
           appliedAt: null,
           expiresAt: { $gt: new Date() },
@@ -699,8 +710,9 @@ export function createAgentApi({
    * own browser, where LinkedIn lets a page read its photos. Our server cannot
    * (LinkedIn's image server answers it 403).
    *
-   * The response carries no LinkedIn address: `openUrl` is ours and redirects
-   * there. The script, run on that tab, shrinks the photo and navigates to
+   * The JSON carries no LinkedIn address, but `openUrl` (ours) redirects
+   * there, so whoever holds the key can learn it: each link handed out is
+   * recorded in agent_actions. The script, run on that tab, shrinks the photo and navigates to
    * /agent-photo.html with it in the fragment, and that page hands it to
    * POST /api/agent/photo/:token from our own origin.
    */
@@ -712,7 +724,14 @@ export function createAgentApi({
 
     const token = crypto.randomBytes(32).toString('hex');
     const expiresAt = new Date(Date.now() + PHOTO_LINK_MS);
-    await AgentPhotoDrop.create({ tokenHash: sha256(token).toString('hex'), applicationId: id, slug, expiresAt });
+    await AgentAction.create({
+      kind: 'photo-link',
+      applicationId: id,
+      result: 'link-created',
+      httpStatus: 200,
+      expiresAt: new Date(Date.now() + AUDIT_TTL_MS),
+    });
+    await AgentPhotoDrop.create({ tokenHash: sha256(token).toString('hex'), applicationId: id, slug, keyId: keyFingerprint(), expiresAt });
     console.log(`AgentAPI: photo link for ${id}`);
     return {
       status: 200,
@@ -737,6 +756,7 @@ export function createAgentApi({
     if (typeof token !== 'string' || !PHOTO_TOKEN_RE.test(token)) return null;
     return AgentPhotoDrop.findOne({
       tokenHash: sha256(token).toString('hex'),
+      keyId: keyFingerprint(),
       droppedAt: null,
       expiresAt: { $gt: new Date() },
     }).lean();
@@ -799,11 +819,15 @@ export function createAgentApi({
   /**
    * The browser side of a photo link: GET redirects to the applicant's
    * LinkedIn profile, POST receives the photo from /agent-photo.html. The
-   * one-use token in the path is the only credential, so this handler never
-   * reads (or needs) the API key.
+   * one-use token in the path is the only credential: no API key is read from
+   * the request. An unset key still turns this side off, like the rest of the
+   * API, and a rotated one voids every token made with the old key.
    */
   async function handlePhotoRequest(req, res, { token } = {}) {
     res.setHeader('Cache-Control', 'no-store');
+    if (!keyConfigured()) {
+      return res.status(503).json(fail('not-configured', 'The agent API is not configured.'));
+    }
     // The token is in this URL: never pass it on to LinkedIn.
     res.setHeader('Referrer-Policy', 'no-referrer');
     let outcome;
