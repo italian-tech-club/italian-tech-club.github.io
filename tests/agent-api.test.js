@@ -10,5 +10,7 @@ agentApiSuite('vercel', async () => {
   );
   // Gomry's webhook, as it reaches the same function.
   invoke.webhook = (req, res) => handler({ ...req, query: { ...req.query, action: 'gomry-webhook' } }, res);
+  // The browser side of a photo link, through its /api/agent/photo/:token rewrite.
+  invoke.photo = (req, res, { token }) => handler({ ...req, query: { ...req.query, action: 'agent-photo', token } }, res);
   return invoke;
 });

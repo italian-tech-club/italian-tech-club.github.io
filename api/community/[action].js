@@ -1,7 +1,7 @@
 import mongoose from 'mongoose';
 import crypto from 'crypto';
 import MarketingDelivery from '../../server/models/MarketingDelivery.js';
-import AgentAction, { AgentApproval } from '../../server/models/AgentAction.js';
+import AgentAction, { AgentApproval, AgentPhotoDrop } from '../../server/models/AgentAction.js';
 import { recordConversion, recordCampaignUnsubscribe } from '../../server/utils/marketingAnalytics.js';
 // Pure fetch/mapping helpers — no mongoose, so importing them here cannot
 // collide with this file's own model registrations.
@@ -1798,6 +1798,7 @@ const handleAgent = createAgentApi({
   WhatsAppSender,
   AgentAction,
   AgentApproval,
+  AgentPhotoDrop,
   syncMember: syncMemberFromApplication,
 });
 
@@ -2031,6 +2032,7 @@ export default async function handler(req, res) {
       case 'gomry-admin': return await handleGomryAdmin(req, res);
       case 'gomry-webhook': return await handleGomryWebhook(req, res);
       case 'agent': return await handleAgent(req, res, { id: req.query.id, op: req.query.op });
+      case 'agent-photo': return await handleAgent.handlePhoto(req, res, { token: req.query.token });
       default: return res.status(404).json({ success: false, message: 'Not found' });
     }
   } catch (error) {

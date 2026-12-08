@@ -22,7 +22,7 @@ const schema = new mongoose.Schema({
   result: { type: String, default: null },
   httpStatus: { type: Number, default: null },
   notifyApplicant: { type: Boolean, default: null },
-  photo: { type: String, enum: ['bytes', 'url', null], default: null },
+  photo: { type: String, enum: ['bytes', 'url', 'drop', null], default: null },
   durationMs: { type: Number, default: null },
   // The decision finished after the caller was told 504; result is its real end.
   late: { type: Boolean, default: null },
@@ -62,3 +62,28 @@ const approvalSchema = new mongoose.Schema({
 approvalSchema.index({ notifyApplicant: 1 });
 
 export const AgentApproval = mongoose.models.AgentApproval || mongoose.model('AgentApproval', approvalSchema);
+
+/**
+ * A LinkedIn photo handed over by the agent's browser (POST
+ * /api/agent/applications/:id/photo-link, then /agent-photo.html). The
+ * token is the only credential the browser side has: one application, one
+ * photo, 30 minutes. Only its hash is stored.
+ *
+ *  - slug: the applicant's LinkedIn profile, so a photo taken from someone
+ *    else's page is refused.
+ *  - photo: the image (a data URL), once dropped. Kept a day, until approval
+ *    uses it (appliedAt).
+ */
+const photoDropSchema = new mongoose.Schema({
+  tokenHash: { type: String, required: true, unique: true },
+  applicationId: { type: String, required: true, index: true },
+  slug: { type: String, required: true },
+  photo: { type: String, default: null },
+  droppedAt: { type: Date, default: null },
+  appliedAt: { type: Date, default: null },
+  expiresAt: { type: Date, required: true },
+}, { timestamps: true, collection: 'agent_photo_drops' });
+
+photoDropSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+export const AgentPhotoDrop = mongoose.models.AgentPhotoDrop || mongoose.model('AgentPhotoDrop', photoDropSchema);

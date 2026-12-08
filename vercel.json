@@ -16,6 +16,7 @@
     { "source": "/api/agent/applications", "destination": "/api/community/agent" },
     { "source": "/api/agent/applications/:id", "destination": "/api/community/agent?id=:id" },
     { "source": "/api/agent/applications/:id/:op", "destination": "/api/community/agent?id=:id&op=:op" },
+    { "source": "/api/agent/photo/:token", "destination": "/api/community/agent-photo?token=:token" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }
