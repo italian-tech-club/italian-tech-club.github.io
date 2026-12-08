@@ -11,18 +11,21 @@ import mongoose from 'mongoose';
  *  - kind 'lock': held while one decision talks to Gomry, so a client retrying a
  *    slow request cannot approve the same person twice (and have Gomry mail them
  *    twice). Expires on its own if a function dies holding it.
+ *  - kind 'photo-link': one row per photo link handed out. The link redirects
+ *    to the applicant's LinkedIn profile, so each one is a disclosure worth
+ *    recording; the row itself holds only the application id.
  *
  * Guarded registration so the Vercel function can import it next to its own
  * inline schemas without a double-registration error.
  */
 const schema = new mongoose.Schema({
-  kind: { type: String, enum: ['decision', 'lock'], required: true },
+  kind: { type: String, enum: ['decision', 'lock', 'photo-link'], required: true },
   applicationId: { type: String, required: true },
   action: { type: String, enum: ['approve', 'reject', null], default: null },
   result: { type: String, default: null },
   httpStatus: { type: Number, default: null },
   notifyApplicant: { type: Boolean, default: null },
-  photo: { type: String, enum: ['bytes', 'url', null], default: null },
+  photo: { type: String, enum: ['bytes', 'url', 'drop', null], default: null },
   durationMs: { type: Number, default: null },
   // The decision finished after the caller was told 504; result is its real end.
   late: { type: Boolean, default: null },
@@ -62,3 +65,31 @@ const approvalSchema = new mongoose.Schema({
 approvalSchema.index({ notifyApplicant: 1 });
 
 export const AgentApproval = mongoose.models.AgentApproval || mongoose.model('AgentApproval', approvalSchema);
+
+/**
+ * A LinkedIn photo handed over by the agent's browser (POST
+ * /api/agent/applications/:id/photo-link, then /agent-photo.html). The
+ * token is the only credential the browser side has: one application, one
+ * photo, 30 minutes. Only its hash is stored.
+ *
+ *  - slug: the applicant's LinkedIn profile, so a photo taken from someone
+ *    else's page is refused.
+ *  - photo: the image (a data URL), once dropped. Kept a day, until approval
+ *    uses it (appliedAt).
+ *  - keyId: a fingerprint of the API key that made the link. Rotating the key
+ *    voids the link and its photo.
+ */
+const photoDropSchema = new mongoose.Schema({
+  tokenHash: { type: String, required: true, unique: true },
+  applicationId: { type: String, required: true, index: true },
+  slug: { type: String, required: true },
+  keyId: { type: String, required: true },
+  photo: { type: String, default: null },
+  droppedAt: { type: Date, default: null },
+  appliedAt: { type: Date, default: null },
+  expiresAt: { type: Date, required: true },
+}, { timestamps: true, collection: 'agent_photo_drops' });
+
+photoDropSchema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 });
+
+export const AgentPhotoDrop = mongoose.models.AgentPhotoDrop || mongoose.model('AgentPhotoDrop', photoDropSchema);

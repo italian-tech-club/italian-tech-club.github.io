@@ -30,11 +30,13 @@ app.use('/api/events', eventsRoutes);
 app.use('/api/admin/auth', adminAuthRoutes);
 app.use('/api/partners', partnersRoutes);
 
-// The agent API. Production rewrites these paths onto /api/community/agent
-// (vercel.json); here they route straight to the same handler.
+// The agent API. Production rewrites these paths onto /api/community/agent and
+// /api/community/agent-photo (vercel.json); here they route straight to the same
+// handlers. The photo route is the browser side of a photo link: no API key.
 app.all('/api/agent/applications', (req, res) => handleAgentRequest(req, res));
 app.all('/api/agent/applications/:id', (req, res) => handleAgentRequest(req, res, req.params));
 app.all('/api/agent/applications/:id/:op', (req, res) => handleAgentRequest(req, res, req.params));
+app.all('/api/agent/photo/:token', (req, res) => handleAgentRequest.handlePhoto(req, res, req.params));
 
 // The pretty poster URL marketing email points at. Rewritten in vercel.json in
 // production; declared here so a locally-pointed SITE_URL resolves the same way.

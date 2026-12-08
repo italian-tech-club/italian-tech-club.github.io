@@ -8,6 +8,8 @@
  */
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import vm from 'node:vm';
 import { after, before, beforeEach, test } from 'node:test';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server-core';
@@ -149,6 +151,15 @@ export function agentApiSuite(name, load) {
   }
 
   const approve = (id, body = { notifyApplicant: true }) => call({ method: 'POST', id, op: 'approve', body });
+  const photoLink = (id) => call({ method: 'POST', id, op: 'photo-link' });
+  const tokenOf = (link) => link.body.openUrl.split('/').pop();
+
+  /** The browser side of a photo link: no API key, the token in the path. */
+  async function photoPage(token, { method = 'POST', body } = {}) {
+    const res = response();
+    await invoke.photo({ method, headers: {}, query: {}, body }, res, { token });
+    return res;
+  }
   const reject = (id, body = { notifyApplicant: true }) => call({ method: 'POST', id, op: 'reject', body });
 
   function assertNoPrivateData(body) {
@@ -167,6 +178,7 @@ export function agentApiSuite(name, load) {
       WhatsAppSender: models.WhatsAppSender,
       AgentAction: models.AgentAction,
       AgentApproval: models.AgentApproval,
+      AgentPhotoDrop: models.AgentPhotoDrop,
       syncMember: async (app) => {
         const doc = profileFromApplication(app);
         if (!doc) return null;
@@ -195,7 +207,7 @@ export function agentApiSuite(name, load) {
     process.env.RESEND_API_KEY = 'test-resend-key';
     await mongoose.connect(mongo.getUri());
     invoke = await load();
-    for (const model of ['CommunityProfile', 'WhatsAppSender', 'AgentAction', 'AgentApproval']) {
+    for (const model of ['CommunityProfile', 'WhatsAppSender', 'AgentAction', 'AgentApproval', 'AgentPhotoDrop']) {
       models[model] = mongoose.model(model);
       await models[model].init();
     }
@@ -769,6 +781,147 @@ export function agentApiSuite(name, load) {
     assert.ok(fresh.lastClaimEmailAt, 'the claim is kept');
     assert.equal(await sendMemberWelcome({ profile: fresh, model: models.CommunityProfile }), 'already-notified');
     assert.equal(net.calls.emails.length, 1);
+  });
+
+  test(`${name}: a photo link needs the key, is New York only, and holds no LinkedIn address`, async () => {
+    assert.equal((await call({ method: 'POST', id: SOFIA, op: 'photo-link', headers: {} })).statusCode, 401);
+    assert.equal((await photoLink(MADRID)).statusCode, 403);
+    assert.equal((await call({ id: SOFIA, op: 'photo-link' })).statusCode, 405);
+    setAnswer(net.apps.get(LUCA), 'linkedin', '');
+    assert.equal((await photoLink(LUCA)).body.error, 'no-linkedin');
+
+    const link = await photoLink(SOFIA);
+    assert.equal(link.statusCode, 200, JSON.stringify(link.body));
+    assert.match(link.body.openUrl, /\/api\/agent\/photo\/[a-f0-9]{64}$/);
+    assert.ok(link.body.script.includes(`/agent-photo.html#token=${tokenOf(link)}&linkedin-photo=`));
+    assertNoPrivateData(link.body);
+    // The Vercel function links to its own site (production's by default),
+    // not email.js's localhost default.
+    const origin = process.env.SITE_URL || (name === 'vercel' ? 'https://italiantechclubnyc.com' : 'http://localhost:5173');
+    assert.ok(link.body.openUrl.startsWith(`${origin}/api/agent/photo/`), link.body.openUrl);
+    assert.ok(link.body.script.includes(`'${origin}/agent-photo.html#`), 'script targets the same site');
+
+    // Its redirect reveals the LinkedIn profile, so each link handed out is
+    // audited; refused requests hand out nothing.
+    const audit = await models.AgentAction.find({ kind: 'photo-link' }).lean();
+    assert.deepEqual(audit.map((row) => [row.applicationId, row.result]), [[SOFIA, 'link-created']]);
+    assert.ok(!JSON.stringify(audit).includes('sofia-private'), 'the audit row holds no LinkedIn address');
+
+    // Opened in the agent's browser, it lands on the applicant's profile and
+    // tells LinkedIn nothing about where it came from.
+    const opened = await photoPage(tokenOf(link), { method: 'GET' });
+    assert.equal(opened.statusCode, 302);
+    assert.equal(opened.headers.location, 'https://www.linkedin.com/in/sofia-private/');
+    assert.equal(opened.headers['referrer-policy'], 'no-referrer');
+    assert.equal((await photoPage('f'.repeat(64), { method: 'GET' })).statusCode, 410);
+    assert.equal((await photoPage('../../x', { method: 'GET' })).statusCode, 410);
+  });
+
+  test(`${name}: a photo dropped before approval is used by approve`, async () => {
+    const token = tokenOf(await photoLink(SOFIA));
+    const dropped = await photoPage(token, { body: { photo: PHOTO, profile: '/in/sofia-private/' } });
+    assert.equal(dropped.statusCode, 200, JSON.stringify(dropped.body));
+    assert.equal(dropped.body.result, 'waiting-for-approval');
+    // One use only.
+    assert.equal((await photoPage(token, { body: { photo: PHOTO, profile: '/in/sofia-private/' } })).statusCode, 410);
+    assert.equal((await photoPage(token, { method: 'GET' })).statusCode, 410);
+
+    const res = await approve(SOFIA, { notifyApplicant: true });
+    assert.equal(res.body.result, 'accepted');
+    assert.equal(res.body.photo, 'saved');
+    assert.equal(res.body.application.hasPhoto, true);
+    assert.equal((await models.CommunityProfile.findOne({ email: 'sofia@example.test' }).lean()).profilePic, PHOTO);
+    assert.equal((await models.AgentAction.findOne({ kind: 'decision', applicationId: SOFIA }).lean()).photo, 'drop');
+    assert.ok((await models.AgentPhotoDrop.findOne({ applicationId: SOFIA }).lean()).appliedAt);
+  });
+
+  test(`${name}: a photo dropped after approval goes straight onto the member`, async () => {
+    await approve(SOFIA);
+    const dropped = await photoPage(tokenOf(await photoLink(SOFIA)), { body: { photo: PHOTO, profile: '/in/sofia-private' } });
+    assert.equal(dropped.body.result, 'saved');
+    assert.equal((await models.CommunityProfile.findOne({ email: 'sofia@example.test' }).lean()).profilePic, PHOTO);
+  });
+
+  test(`${name}: a dropped photo from the wrong profile, a bad image or an old link is refused`, async () => {
+    const token = tokenOf(await photoLink(SOFIA));
+    const wrong = await photoPage(token, { body: { photo: PHOTO, profile: '/in/someone-else/' } });
+    assert.equal(wrong.statusCode, 409);
+    assert.equal(wrong.body.error, 'wrong-profile');
+    const bad = await photoPage(token, { body: { photo: 'data:text/html;base64,AAAA', profile: '/in/sofia-private/' } });
+    assert.equal(bad.statusCode, 400);
+    assert.equal(bad.body.error, 'bad-photo');
+    assert.equal(await models.AgentPhotoDrop.countDocuments({ photo: { $ne: null } }), 0);
+
+    // Refusals do not use the link up; running out of time does.
+    await models.AgentPhotoDrop.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
+    assert.equal((await photoPage(token, { body: { photo: PHOTO, profile: '/in/sofia-private/' } })).statusCode, 410);
+  });
+
+  test(`${name}: an unset key turns photo links off, and a new key voids the old links and photos`, async () => {
+    const open = tokenOf(await photoLink(SOFIA));
+    const used = tokenOf(await photoLink(SOFIA));
+    assert.equal((await photoPage(used, { body: { photo: PHOTO, profile: '/in/sofia-private/' } })).body.result, 'waiting-for-approval');
+
+    delete process.env.ITC_AGENT_API_KEY;
+    assert.equal((await photoPage(open, { method: 'GET' })).statusCode, 503);
+    assert.equal((await photoPage(open, { body: { photo: PHOTO, profile: '/in/sofia-private/' } })).statusCode, 503);
+
+    const newKey = 'rotated-agent-key-0123456789abcdef';
+    process.env.ITC_AGENT_API_KEY = newKey;
+    assert.equal((await photoPage(open, { method: 'GET' })).statusCode, 410, 'a link made with the old key');
+    const res = await call({ method: 'POST', id: SOFIA, op: 'approve', headers: { authorization: `Bearer ${newKey}` }, body: { notifyApplicant: true } });
+    assert.equal(res.body.result, 'accepted');
+    assert.equal(res.body.photo, 'not-provided', 'a photo dropped under the old key is not used');
+  });
+
+  test(`${name}: the LinkedIn-tab script and the drop page hand the photo over end to end`, async () => {
+    const link = await photoLink(SOFIA);
+
+    // The script, on a LinkedIn profile page: one large displayphoto near the top.
+    const tab = {
+      location: { pathname: '/in/sofia-private/', href: '' },
+      scrollY: 0,
+      setTimeout,
+      document: {
+        images: [{
+          complete: true,
+          currentSrc: 'https://media.licdn.com/dms/image/v2/X/profile-displayphoto-shrink_800_800/0/1?e=1&t=sig',
+          getBoundingClientRect: () => ({ width: 200, top: 120 }),
+        }],
+        createElement: () => ({ getContext: () => ({ drawImage() {} }), toDataURL: () => PHOTO }),
+      },
+      fetch: async () => ({ blob: async () => ({}) }),
+      createImageBitmap: async () => ({ width: 1600, height: 1600 }),
+    };
+    assert.match(await vm.runInNewContext(link.body.script, tab), /Photo sent/);
+    const landing = new URL(tab.location.href);
+    assert.equal(landing.pathname, '/agent-photo.html');
+
+    // The page it lands on, on our site: posts to our API from our origin.
+    const html = await readFile(new URL('../public/agent-photo.html', import.meta.url), 'utf8');
+    const pageScript = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+    const status = { textContent: '', dataset: {} };
+    const posted = [];
+    const page = {
+      URLSearchParams,
+      document: { getElementById: () => status, title: '' },
+      fetch: async (url, init) => {
+        posted.push(url);
+        const res = await photoPage(url.split('/').pop(), { method: init.method, body: JSON.parse(init.body) });
+        return { status: res.statusCode, json: async () => res.body };
+      },
+    };
+    page.window = {
+      location: { hash: landing.hash, pathname: landing.pathname },
+      history: { replaceState: () => { page.window.location.hash = ''; } },
+    };
+    vm.runInNewContext(pageScript, page);
+    await eventually(() => status.dataset.ok !== undefined, 'the drop page to finish');
+
+    assert.equal(status.dataset.ok, 'true', status.textContent);
+    assert.deepEqual(posted, [`/api/agent/photo/${tokenOf(link)}`], 'same-origin, relative URL');
+    assert.equal(page.window.location.hash, '', 'the photo and token leave the address bar');
+    assert.equal((await approve(SOFIA)).body.photo, 'saved');
   });
 
   test(`${name}: wrong methods and unknown actions`, async () => {

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="referrer" content="no-referrer">
+  <title>Profile photo · Italian Tech Club NYC</title>
+  <style>
+    body { font: 16px/1.5 system-ui, sans-serif; max-width: 34rem; margin: 4rem auto; padding: 0 1rem; color: #0f172a; }
+    #status[data-ok="false"] { color: #b91c1c; }
+  </style>
+</head>
+<body>
+  <h1>Profile photo</h1>
+  <p id="status">Sending the photo…</p>
+  <script>
+    // The agent API's LinkedIn photo hand-off lands here (server/utils/agentApi.js,
+    // photoLink). The LinkedIn tab cannot send the photo to us itself, because
+    // LinkedIn's CSP blocks requests to other sites, so it navigates here with
+    // the photo and a one-use token in the fragment, which never reaches a
+    // server. This page posts both to our own API from our own origin.
+    (async () => {
+      const status = document.getElementById('status');
+      const show = (text, ok) => {
+        status.textContent = text;
+        status.dataset.ok = String(ok);
+        document.title = `${ok ? 'Photo received' : 'Photo not saved'} · Italian Tech Club NYC`;
+      };
+      const params = new URLSearchParams(window.location.hash.slice(1));
+      // Out of the address bar and history, so a reload or a shared URL cannot replay it.
+      window.history.replaceState(null, '', window.location.pathname);
+      const token = params.get('token');
+      const photo = params.get('linkedin-photo');
+      if (!token || !photo) {
+        show('Nothing to send. Open this page through the script the agent API gives you.', false);
+        return;
+      }
+      try {
+        const response = await fetch(`/api/agent/photo/${encodeURIComponent(token)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ photo, profile: params.get('profile') || '' }),
+        });
+        const body = await response.json();
+        show(body.message || `The site answered ${response.status}.`, Boolean(body.success));
+      } catch (error) {
+        show(`Could not reach the site: ${error.message}`, false);
+      }
+    })();
+  </script>
+</body>
+</html>

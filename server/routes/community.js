@@ -9,7 +9,7 @@ import { ProfileView } from '../models/ProfileView.js';
 import { nextSequence } from '../models/Counter.js';
 import GomryWebhookEvent from '../models/GomryWebhookEvent.js';
 import WhatsAppSender from '../models/WhatsAppSender.js';
-import AgentAction, { AgentApproval } from '../models/AgentAction.js';
+import AgentAction, { AgentApproval, AgentPhotoDrop } from '../models/AgentAction.js';
 import MarketingCampaign from '../models/MarketingCampaign.js';
 import MarketingDelivery from '../models/MarketingDelivery.js';
 import { recordConversion, recordCampaignUnsubscribe } from '../utils/marketingAnalytics.js';
@@ -1147,6 +1147,7 @@ export const handleAgentRequest = createAgentApi({
   WhatsAppSender,
   AgentAction,
   AgentApproval,
+  AgentPhotoDrop,
   syncMember: syncMemberFromApplication,
 });
 

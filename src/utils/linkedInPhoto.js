@@ -14,7 +14,7 @@
  * JPEG there. Only if that fails does the address go instead.
  */
 
-const FRAGMENT_KEY = 'linkedin-photo';
+export const FRAGMENT_KEY = 'linkedin-photo';
 const PHOTO_URL = /^https:\/\/media\.licdn\.com\//i;
 const PHOTO_DATA = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
 
@@ -48,8 +48,15 @@ export const takePhotoHandoff = () => {
  * the only `displayphoto` image drawn large near the top of the page; the nav
  * bar, comments and "people also viewed" avatars are all under 50px. When the
  * person has no photo nothing matches — never someone else's.
+ *
+ * It ends by sending the tab to `targetUrl` with the photo in the fragment.
+ * Navigating is the only way out: LinkedIn's CSP (`connect-src`, `form-action`)
+ * blocks fetches and form posts to any other site, whatever CORS would allow.
+ * `fields` go in the fragment too (the agent API's one-use token).
  */
-export const photoHandoffScript = (adminUrl) => `(async () => {
+export const photoHandoffScript = (targetUrl, fields = {}) => {
+  const prefix = Object.keys(fields).length ? `${new URLSearchParams(fields)}&` : '';
+  return `(async () => {
   const find = () => [...document.images].find((img) => {
     const box = img.getBoundingClientRect();
     return img.complete && /media\\.licdn\\.com\\/.*displayphoto/.test(img.currentSrc)
@@ -71,7 +78,8 @@ export const photoHandoffScript = (adminUrl) => `(async () => {
   } catch {
     // Fall back to the address; the admin side shows any error.
   }
-  location.href = '${adminUrl}#${FRAGMENT_KEY}=' + encodeURIComponent(photo)
+  location.href = '${targetUrl}#${prefix}${FRAGMENT_KEY}=' + encodeURIComponent(photo)
     + '&profile=' + encodeURIComponent(location.pathname);
-  return 'Photo sent to the admin panel.';
+  return 'Photo sent to ${new URL(targetUrl).host}.';
 })()`;
+};

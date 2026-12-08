@@ -11,6 +11,8 @@ without the admin magic link or a browser driving `/admin`.
   (`403 other-hub`) unless the applicant picked the New York hub.
 - **Privacy:** responses never include an email, phone or WhatsApp number, or a
   LinkedIn URL. They carry flags instead: `hasLinkedIn`, `hasWhatsApp`, `hasPhoto`.
+  The one exception is a photo link (below): it redirects to the applicant's
+  LinkedIn profile, and each one handed out is audited.
   Contact details typed into the free-text answers (`motivation`, `special`,
   `referredBy`) are replaced with `[email removed]`, `[phone removed]` or
   `[LinkedIn link removed]`.
@@ -119,8 +121,10 @@ as a list item. After approval, `member` and `whatsappInvite` are filled in:
   approves silently: no email from Gomry or from us, now or later (the Gomry
   webhook and `npm run sync:gomry -- --notify` both respect it). The WhatsApp
   invite DM is queued either way.
-- `profilePic` (optional, preferred): a JPEG/PNG/WebP/GIF `data:` URL, between
-  500 bytes and 3 MB.
+- No photo in the body: a photo dropped off through a photo link (below) is
+  used, if there is one.
+- `profilePic` (optional): a JPEG/PNG/WebP/GIF `data:` URL, between 500 bytes
+  and 3 MB.
 - `profilePicUrl` (optional, fallback): fetched by the server. Only
   `*.licdn.com` URLs are accepted, and redirects are refused. LinkedIn's
   `media.licdn.com` usually answers a server with `403`, so send bytes. A photo
@@ -163,6 +167,49 @@ on Gomry **without notifying them** and nothing else happens. The result is
 `not-provided`, or `no-member` (the application has no email, so there is no
 profile to put it on).
 
+### `POST /api/agent/applications/:id/photo-link`: the LinkedIn photo
+
+Our server cannot download LinkedIn photos (LinkedIn's image server answers it
+`403`), and a photo is too big to pass through an agent's chat. So the agent's
+own browser, signed in to LinkedIn, takes the photo and hands it to the site.
+No body needed.
+
+```json
+{
+  "success": true,
+  "applicationId": "a1B2c3D4e5F6g7H8i9J0",
+  "openUrl": "https://italiantechclubnyc.com/api/agent/photo/<one-use token>",
+  "script": "(async () => { ... })()",
+  "expiresAt": "2026-12-08T15:30:00.000Z",
+  "steps": ["..."]
+}
+```
+
+1. Open `openUrl` in the browser where you are signed in to LinkedIn. It
+   redirects to the applicant's LinkedIn profile. The JSON holds no LinkedIn
+   address, but the redirect reveals it, so each link handed out is audited
+   (`kind: "photo-link"`).
+2. Run `script` in that tab. It finds the profile photo, shrinks it to an 800px
+   JPEG, and opens `/agent-photo.html` on our site with the photo in the URL
+   fragment. That page shows whether the photo was received.
+3. Approve without `profilePic`: the photo is used (`"photo": "saved"`). If the
+   application is already approved, the photo goes straight onto the member
+   profile at step 2.
+
+How the photo gets out of LinkedIn's tab: LinkedIn's Content-Security-Policy
+(`connect-src`, `form-action`) blocks any request from its pages to another site,
+so CORS never comes into it. The script navigates instead, which CSP does not
+restrict. The fragment never reaches a server. `/agent-photo.html` then posts the
+photo to `POST /api/agent/photo/:token` from our own origin.
+
+The link works for 30 minutes and takes one photo. A photo from a different
+LinkedIn profile than the applicant's is refused (`409 wrong-profile`), and the
+link stays usable. A dropped photo waits a day for approval. This endpoint
+reads no API key from the request: the token in its path is the credential, and
+it can only set this applicant's photo. An unset key turns it off (`503`) like
+the rest of the API, and rotating the key voids every link and waiting photo
+made with the old one.
+
 ### `POST /api/agent/applications/:id/reject`
 
 ```json
@@ -193,7 +240,7 @@ Every approve/reject request writes one `agent_actions` row (`kind:
 "decision"`). The row is written before Gomry is called (`result: "started"`)
 and updated with the outcome, so even a request the platform kills is
 recorded. The row holds the application id, the action, the result, the
-HTTP status, `notifyApplicant`, the photo source (`bytes`/`url`) and the
+HTTP status, `notifyApplicant`, the photo source (`bytes`/`url`/`drop`) and the
 duration. If a decision finishes after its caller got `504` while the function
 is still running, the row keeps `httpStatus: 504` and gets its real `result`
 with `late: true`. This is best-effort, because Vercel can stop the function
@@ -204,6 +251,10 @@ or a LinkedIn URL. The same line goes to the Vercel logs:
 ```
 AgentAPI: approve a1B2c3D4e5F6g7H8i9J0 -> accepted (200, 8123ms, notify=true, photo=bytes)
 ```
+
+Each photo link handed out writes an `agent_actions` row too (`kind:
+"photo-link"`, the application id, `result: "link-created"`), because its
+redirect reveals the applicant's LinkedIn profile to whoever holds the key.
 
 Each approval also leaves an `agent_approvals` row: the application id, what
 `notifyApplicant` asked for, the member profile id, and whether the applicant

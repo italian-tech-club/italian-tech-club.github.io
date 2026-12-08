@@ -6,6 +6,9 @@
  *   GET  /api/agent/applications/:id
  *   POST /api/agent/applications/:id/approve   {notifyApplicant, profilePic?, profilePicUrl?}
  *   POST /api/agent/applications/:id/reject    {notifyApplicant}
+ *   POST /api/agent/applications/:id/photo-link   → a one-use link + script that
+ *        take the applicant's LinkedIn photo from the agent's own browser
+ *   GET|POST /api/agent/photo/:token           the browser side of that link
  *
  * One credential, one place: `Authorization: Bearer <ITC_AGENT_API_KEY>`. No
  * admin session, cookie, magic link or query-string key is ever read here, and
@@ -15,7 +18,9 @@
  *  - New York only. Every id is re-read from Gomry and refused unless its hub
  *    answer is New York, whatever the caller already knows.
  *  - No contact details. Responses carry no email, phone, WhatsApp number or
- *    LinkedIn URL — only whether one exists.
+ *    LinkedIn URL — only whether one exists. The one exception is a photo
+ *    link, whose redirect lands the agent's browser on the applicant's
+ *    LinkedIn profile; each link handed out is audited.
  *  - Decisions only move Pending applications. Repeating an approval finishes
  *    whatever the first one left undone and repeats nothing that happened;
  *    reversing a decision (rejecting a member, approving a rejection) is
@@ -49,6 +54,8 @@ import {
 import { resolveProfilePhoto, photoUpdate } from './profilePhoto.js';
 import { normalizeNumber, queueGroupInviteDm, startInviteSender } from './whatsapp.js';
 import { sendMemberWelcome } from './memberWelcome.js';
+import { SITE_URL } from './email.js';
+import { linkedInSlug, photoHandoffScript } from '../../src/utils/linkedInPhoto.js';
 
 export const AGENT_HUB = 'new-york';
 
@@ -72,6 +79,11 @@ const AUDIT_TTL_MS = 365 * 24 * HOUR_MS;
 // Same window the admin review screen uses for already-accepted applications.
 const ACCEPTED_WINDOW_MS = 30 * 24 * HOUR_MS;
 
+// A photo link is good for this long; a dropped photo waits a day for approval.
+const PHOTO_LINK_MS = 30 * 60 * 1000;
+const DROPPED_PHOTO_MS = 24 * HOUR_MS;
+const PHOTO_TOKEN_RE = /^[a-f0-9]{64}$/;
+
 // Gomry ids are 20 alphanumerics. Checked before the id goes into a Gomry URL
 // path, where `../contacts` would otherwise read a different resource.
 const APPLICATION_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
@@ -92,6 +104,14 @@ const ownValue = (map, key) => (typeof key === 'string' && Object.hasOwn(map, ke
 // fetch wherever that leads.
 const PHOTO_URL_HOSTS = ['licdn.com'];
 
+const keyConfigured = (key = process.env.ITC_AGENT_API_KEY) => typeof key === 'string' && key.length >= MIN_KEY_LENGTH;
+
+/**
+ * A short, one-way fingerprint of the configured key. Photo links and the
+ * photos dropped through them carry it, so rotating the key voids them too.
+ */
+const keyFingerprint = () => sha256(process.env.ITC_AGENT_API_KEY || '').toString('hex').slice(0, 16);
+
 /**
  * 'ok', 'missing', 'invalid', or 'unconfigured' for one Authorization header.
  *
@@ -99,7 +119,7 @@ const PHOTO_URL_HOSTS = ['licdn.com'];
  * timingSafeEqual runs in constant time whatever the caller sent.
  */
 export function checkAgentKey(authorization, expected = process.env.ITC_AGENT_API_KEY) {
-  if (typeof expected !== 'string' || expected.length < MIN_KEY_LENGTH) return 'unconfigured';
+  if (!keyConfigured(expected)) return 'unconfigured';
   const match = /^Bearer\s+(\S+)\s*$/i.exec(typeof authorization === 'string' ? authorization : '');
   if (!match) return 'missing';
   return crypto.timingSafeEqual(sha256(match[1]), sha256(expected)) ? 'ok' : 'invalid';
@@ -237,9 +257,11 @@ export function createAgentApi({
   WhatsAppSender,
   AgentAction,
   AgentApproval,
+  AgentPhotoDrop,
   syncMember,
   deadlineMs = DEADLINE_MS,
   listAddTimeoutMs = LIST_ADD_TIMEOUT_MS,
+  siteUrl = SITE_URL,
 }) {
   /**
    * Member profile + invite job for each application, matched on applicant
@@ -620,6 +642,7 @@ export function createAgentApi({
     audit.notifyApplicant = notifyApplicant;
 
     let photo = null;
+    let dropped = null;
     if (action === 'approve') {
       audit.photo = hasText(body.profilePic) ? 'bytes' : hasText(body.profilePicUrl) ? 'url' : null;
       try {
@@ -629,6 +652,20 @@ export function createAgentApi({
         // better) photo is safe.
         const hint = audit.photo === 'url' ? ' Send the image bytes as profilePic (a data: URL) instead.' : '';
         return { status: 400, body: fail('bad-photo', `${photoError.message}${hint}`) };
+      }
+      if (!photo) {
+        // No photo in the request: use one the agent's browser dropped off.
+        dropped = await AgentPhotoDrop.findOne({
+          applicationId: id,
+          keyId: keyFingerprint(),
+          photo: { $ne: null },
+          appliedAt: null,
+          expiresAt: { $gt: new Date() },
+        }).sort({ droppedAt: -1 }).lean();
+        if (dropped) {
+          photo = dropped.photo;
+          audit.photo = 'drop';
+        }
       }
     }
 
@@ -641,9 +678,12 @@ export function createAgentApi({
     try {
       const { application, refusal } = await nycApplication(id);
       if (refusal) return refusal;
-      return action === 'approve'
-        ? await approve(application, { notifyApplicant, photo }, stillLive)
-        : await reject(application, { notifyApplicant }, stillLive);
+      if (action === 'reject') return await reject(application, { notifyApplicant }, stillLive);
+      const outcome = await approve(application, { notifyApplicant, photo }, stillLive);
+      if (dropped && outcome.body.photo === 'saved') {
+        await AgentPhotoDrop.updateOne({ _id: dropped._id }, { $set: { appliedAt: new Date() } });
+      }
+      return outcome;
     } finally {
       await releaseLock(id, lockToken);
     }
@@ -663,6 +703,154 @@ export function createAgentApi({
     }
     console.error(`AgentAPI: ${op} ${id} failed:`, error);
     return { status: 500, body: fail('internal', 'Something went wrong on our side. Retrying is safe.') };
+  }
+
+  /**
+   * A one-use link for taking the applicant's LinkedIn photo from the agent's
+   * own browser, where LinkedIn lets a page read its photos. Our server cannot
+   * (LinkedIn's image server answers it 403).
+   *
+   * The JSON carries no LinkedIn address, but `openUrl` (ours) redirects
+   * there, so whoever holds the key can learn it: each link handed out is
+   * recorded in agent_actions. The script, run on that tab, shrinks the photo and navigates to
+   * /agent-photo.html with it in the fragment, and that page hands it to
+   * POST /api/agent/photo/:token from our own origin.
+   */
+  async function photoLink(id) {
+    const { application, refusal } = await nycApplication(id);
+    if (refusal) return refusal;
+    const slug = linkedInSlug(answerOf(application, 'linkedin'));
+    if (!slug) return { status: 409, body: fail('no-linkedin', 'This applicant gave no LinkedIn profile link.') };
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + PHOTO_LINK_MS);
+    await AgentAction.create({
+      kind: 'photo-link',
+      applicationId: id,
+      result: 'link-created',
+      httpStatus: 200,
+      expiresAt: new Date(Date.now() + AUDIT_TTL_MS),
+    });
+    await AgentPhotoDrop.create({ tokenHash: sha256(token).toString('hex'), applicationId: id, slug, keyId: keyFingerprint(), expiresAt });
+    console.log(`AgentAPI: photo link for ${id}`);
+    return {
+      status: 200,
+      body: {
+        success: true,
+        hub: AGENT_HUB,
+        applicationId: id,
+        openUrl: `${siteUrl}/api/agent/photo/${token}`,
+        script: photoHandoffScript(`${siteUrl}/agent-photo.html`, { token }),
+        expiresAt,
+        steps: [
+          'Open openUrl in the browser where you are signed in to LinkedIn. It lands on the applicant\'s profile.',
+          `Run script in that tab. It sends the photo to ${new URL(siteUrl).host}; the page it opens says whether it was received.`,
+          'Approve the application without profilePic: the photo is used automatically. If it is already approved, the photo goes straight onto the member profile.',
+        ],
+      },
+    };
+  }
+
+  /** The drop record a browser-side token names, while it is still usable. */
+  async function liveDrop(token) {
+    if (typeof token !== 'string' || !PHOTO_TOKEN_RE.test(token)) return null;
+    return AgentPhotoDrop.findOne({
+      tokenHash: sha256(token).toString('hex'),
+      keyId: keyFingerprint(),
+      droppedAt: null,
+      expiresAt: { $gt: new Date() },
+    }).lean();
+  }
+
+  const goneLink = { status: 410, body: fail('link-expired', 'This photo link has expired or was already used. Ask the agent API for a new one (POST .../photo-link).') };
+
+  /** Save a dropped photo now if the applicant is already a member. */
+  async function applyDrop(drop) {
+    const record = await AgentApproval.findOne({ applicationId: drop.applicationId }).lean();
+    const profile = record?.profileId
+      ? await CommunityProfile.findOne({ _id: record.profileId }).select('_id').lean()
+      : await CommunityProfile.findOne({ gomryApplicationId: drop.applicationId }).select('_id').lean();
+    if (!profile) return false;
+    await savePhoto(profile._id, drop.photo);
+    await AgentPhotoDrop.updateOne({ _id: drop._id }, { $set: { appliedAt: new Date() } });
+    return true;
+  }
+
+  async function dropPhoto(token, body) {
+    const drop = await liveDrop(token);
+    if (!drop) return goneLink;
+    if (linkedInSlug(body?.profile) !== drop.slug) {
+      return {
+        status: 409,
+        body: fail('wrong-profile', 'This photo came from a different LinkedIn profile than the applicant\'s. Open the link the agent API gave you and run the script on the page it lands on.'),
+      };
+    }
+    let photo;
+    try {
+      const raw = typeof body?.photo === 'string' ? body.photo : '';
+      photo = await resolveProfilePhoto(raw.startsWith('data:') ? { profilePic: raw } : { profilePicUrl: raw }, { urlHosts: PHOTO_URL_HOSTS });
+    } catch (error) {
+      return { status: 400, body: fail('bad-photo', `The photo could not be used: ${error.message}`) };
+    }
+    if (!photo) return { status: 400, body: fail('bad-photo', 'No photo was sent.') };
+
+    // Used once: a second drop with the same link finds nothing.
+    const taken = await AgentPhotoDrop.findOneAndUpdate(
+      { _id: drop._id, droppedAt: null },
+      { $set: { photo, droppedAt: new Date(), expiresAt: new Date(Date.now() + DROPPED_PHOTO_MS) } },
+      { new: true },
+    ).lean();
+    if (!taken) return goneLink;
+
+    const applied = await applyDrop(taken);
+    console.log(`AgentAPI: photo dropped for ${drop.applicationId} -> ${applied ? 'saved on the member' : 'waiting for approval'}`);
+    return {
+      status: 200,
+      body: {
+        success: true,
+        result: applied ? 'saved' : 'waiting-for-approval',
+        message: applied
+          ? 'Photo received and saved on the member profile. You can close this tab.'
+          : 'Photo received. Approve the application and it will be added to the member profile. You can close this tab.',
+      },
+    };
+  }
+
+  /**
+   * The browser side of a photo link: GET redirects to the applicant's
+   * LinkedIn profile, POST receives the photo from /agent-photo.html. The
+   * one-use token in the path is the only credential: no API key is read from
+   * the request. An unset key still turns this side off, like the rest of the
+   * API, and a rotated one voids every token made with the old key.
+   */
+  async function handlePhotoRequest(req, res, { token } = {}) {
+    res.setHeader('Cache-Control', 'no-store');
+    if (!keyConfigured()) {
+      return res.status(503).json(fail('not-configured', 'The agent API is not configured.'));
+    }
+    // The token is in this URL: never pass it on to LinkedIn.
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    let outcome;
+    try {
+      if (req.method === 'GET') {
+        const drop = await liveDrop(token);
+        if (!drop) {
+          outcome = goneLink;
+        } else {
+          res.setHeader('Location', `https://www.linkedin.com/in/${encodeURIComponent(drop.slug)}/`);
+          return res.status(302).end();
+        }
+      } else if (req.method === 'POST') {
+        outcome = await dropPhoto(token, parseBody(req.body));
+      } else {
+        outcome = { status: 405, allow: 'GET, POST', body: fail('method-not-allowed', 'Use GET or POST.') };
+      }
+    } catch (error) {
+      console.error('AgentAPI: photo drop failed:', error);
+      outcome = { status: 500, body: fail('internal', 'Something went wrong on our side. Ask the agent API for a new photo link and try again.') };
+    }
+    if (outcome.allow) res.setHeader('Allow', outcome.allow);
+    return res.status(outcome.status).json(outcome.body);
   }
 
   /**
@@ -704,7 +892,11 @@ export function createAgentApi({
       if (req.method !== 'GET') return { status: 405, allow: 'GET', body: fail('method-not-allowed', 'Use GET.') };
       return withDeadline(detail(id), deadlineAt - Date.now(), readTimeout);
     }
-    if (!ownValue(DECISIONS, op)) return { status: 404, body: fail('not-found', 'Unknown action. Use approve or reject.') };
+    if (op === 'photo-link') {
+      if (req.method !== 'POST') return { status: 405, allow: 'POST', body: fail('method-not-allowed', 'Use POST.') };
+      return withDeadline(photoLink(id), deadlineAt - Date.now(), readTimeout);
+    }
+    if (!ownValue(DECISIONS, op)) return { status: 404, body: fail('not-found', 'Unknown action. Use approve, reject or photo-link.') };
     if (req.method !== 'POST') return { status: 405, allow: 'POST', body: fail('method-not-allowed', 'Use POST.') };
 
     let body;
@@ -757,7 +949,7 @@ export function createAgentApi({
    * action: express passes req.params, the Vercel function the query fields
    * its rewrite fills in.
    */
-  return async function handleAgentRequest(req, res, params = {}) {
+  async function handleAgentRequest(req, res, params = {}) {
     const deadlineAt = Date.now() + deadlineMs;
     res.setHeader('Cache-Control', 'no-store');
 
@@ -788,5 +980,9 @@ export function createAgentApi({
     if (outcome.allow) res.setHeader('Allow', outcome.allow);
     if (outcome.retryAfter) res.setHeader('Retry-After', String(outcome.retryAfter));
     return res.status(outcome.status).json(outcome.body);
-  };
+  }
+
+  // The browser side of photo links, mounted separately: no API key there.
+  handleAgentRequest.handlePhoto = handlePhotoRequest;
+  return handleAgentRequest;
 }
