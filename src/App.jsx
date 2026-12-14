@@ -24,7 +24,8 @@ import CommunityJoin from './components/CommunityJoin';
 import CommunityManage from './components/CommunityManage';
 import CommunityConnect from './components/CommunityConnect';
 import MemberCard from './components/MemberCard';
-import PrivacyPolicy from './components/PrivacyPolicy';
+// Not PrivacyPolicy.jsx: Brave Shields blocks that file URL in dev and the app goes blank.
+import PrivacyPolicy from './components/Privacy';
 import TermsOfService from './components/TermsOfService';
 import PartnersTeaser from './components/PartnersTeaser';
 import Partners from './components/Partners';
