@@ -67,10 +67,7 @@ export const photoHandoffScript = (targetUrl, fields = {}) => {
   if (!img) return 'No profile photo on this page.';
   let photo = img.currentSrc;
   try {
-    // currentSrc is the small render LinkedIn picked for the page; the same
-    // photo exists at shrink_800_800 (see scripts/collect-linkedin-pics.js).
-    // Fetch that from this tab, where LinkedIn lets the page read its photos,
-    // and fall back to the original render if the bumped URL is refused.
+    // currentSrc is a small render; fetch the 800px one, fall back if refused.
     const big = photo.replace(/displayphoto-(shrink|scale)_\d+_\d+/g, 'displayphoto-shrink_800_800');
     let response = big !== photo ? await fetch(big, { credentials: 'omit' }) : null;
     if (!response || !response.ok) response = await fetch(photo, { credentials: 'omit' });
