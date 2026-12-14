@@ -67,7 +67,11 @@ export const photoHandoffScript = (targetUrl, fields = {}) => {
   if (!img) return 'No profile photo on this page.';
   let photo = img.currentSrc;
   try {
-    const response = await fetch(photo, { credentials: 'omit' });
+    // currentSrc is a small render; fetch the 800px one, fall back if refused.
+    const big = photo.replace(/displayphoto-(shrink|scale)_\d+_\d+/g, 'displayphoto-shrink_800_800');
+    let response = big !== photo ? await fetch(big, { credentials: 'omit' }) : null;
+    if (!response || !response.ok) response = await fetch(photo, { credentials: 'omit' });
+    if (!response.ok) throw new Error('photo fetch refused');
     const bitmap = await createImageBitmap(await response.blob());
     const scale = Math.min(1, 800 / Math.max(bitmap.width, bitmap.height));
     const canvas = document.createElement('canvas');
