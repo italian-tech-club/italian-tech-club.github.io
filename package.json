@@ -22,7 +22,8 @@
     "collect:pics": "node scripts/collect-linkedin-pics.js",
     "seed:posto-fisso": "node scripts/seed-posto-fisso.js",
     "inspect:gomry": "node scripts/inspect-gomry-webhooks.js",
-    "sync:gomry": "node scripts/sync-gomry-members.js"
+    "sync:gomry": "node scripts/sync-gomry-members.js",
+    "test:jobs": "node --test tests/jobs-api.test.js tests/jobs-api-express.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

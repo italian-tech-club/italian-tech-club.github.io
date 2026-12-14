@@ -677,6 +677,7 @@ const Community = () => {
               </Link>
 
               <div className="flex items-center gap-1 p-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <MemberAction to="/community/jobs" icon={Briefcase}>Jobs</MemberAction>
                 <MemberAction to="/community/perks" icon={Ticket}>Perks</MemberAction>
                 <MemberAction to="/community/manage" icon={Pencil}>
                   <span className="sm:hidden">Profile</span>

@@ -24,6 +24,8 @@ import { resolveProfilePhoto, photoUpdate } from '../utils/profilePhoto.js';
 import { sendMemberWelcome } from '../utils/memberWelcome.js';
 import { queueGroupInviteDm, startInviteSender } from '../utils/whatsapp.js';
 import { createAgentApi } from '../utils/agentApi.js';
+import { createJobsApi } from '../utils/jobsApi.js';
+import Job, { JobAsk } from '../models/Job.js';
 import { sendEmail, sendEmailBatch, magicLinkHtml, campaignHtml, fillTemplate, SITE_URL } from '../utils/email.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
@@ -1150,6 +1152,21 @@ export const handleAgentRequest = createAgentApi({
   AgentPhotoDrop,
   syncMember: syncMemberFromApplication,
 });
+
+/**
+ * The job board (server/utils/jobsApi.js). (Mirror of the 'jobs' action in
+ * api/community/[action].js.)
+ */
+export const handleJobsRequest = createJobsApi({
+  Job,
+  JobAsk,
+  CommunityProfile,
+  findMember: findMemberSession,
+  resolveAdmin,
+  siteUrl: SITE_URL,
+  notifyEmail: ADMIN_NOTIFY_EMAIL,
+});
+router.all('/jobs', (req, res) => handleJobsRequest(req, res));
 
 // How far back the review screen looks for already-decided applications. Long
 // enough to undo last week's mistake or fix a new member's photo, short enough

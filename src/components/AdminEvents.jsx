@@ -11,6 +11,7 @@ import AdminCommunity from './AdminCommunity';
 import AdminGomry from './AdminGomry';
 import { takePhotoHandoff } from '../utils/linkedInPhoto';
 import AdminMarketing from './AdminMarketing';
+import AdminJobs from './AdminJobs';
 import { getAdminSession, setAdminSession, clearAdminSession } from '../lib/adminSession';
 import { getMemberSession, clearMemberSession } from '../lib/memberSession';
 import ConfirmButton from './ConfirmButton';
@@ -1082,6 +1083,7 @@ const AdminEvents = () => {
     community: 'Approve new members and email-claim requests',
     marketing: 'Broadcast email to the contact list — campaigns, audiences and opt-outs',
     inquiries: 'Sponsorship inquiries sent from the website',
+    jobs: 'Job board posts. They go live at once; take down any that don\'t belong',
   };
 
   return (
@@ -1123,7 +1125,7 @@ const AdminEvents = () => {
 
         {/* Tabs */}
         <div className="flex gap-1 p-1 rounded-full bg-slate-100 dark:bg-slate-900 w-fit mb-8">
-          {[['events', 'Events'], ['applications', 'Applications'], ['community', 'Community'], ['marketing', 'Marketing'], ['inquiries', 'Inquiries']].map(([key, label]) => (
+          {[['events', 'Events'], ['applications', 'Applications'], ['community', 'Community'], ['marketing', 'Marketing'], ['jobs', 'Jobs'], ['inquiries', 'Inquiries']].map(([key, label]) => (
             <button
               key={key}
               onClick={() => setTab(key)}
@@ -1137,6 +1139,10 @@ const AdminEvents = () => {
             </button>
           ))}
         </div>
+
+        {tab === 'jobs' && (
+          <AdminJobs authHeaders={authHeaders} onUnauthorized={handleUnauthorized} />
+        )}
 
         {tab === 'inquiries' && (
           <AdminInquiries authHeaders={authHeaders} onUnauthorized={handleUnauthorized} />
