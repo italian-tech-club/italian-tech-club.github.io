@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, BadgeCheck, Ban, HelpCircle, MapPin, Briefcase, Wallet, MessageSquareText, Check } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Ban, HelpCircle, MapPin, Briefcase, Wallet, MessageSquareText, Check, Gift } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 import {
   VISA_OPTIONS, VISA_FRIENDLY, WORKPLACE_OPTIONS, TYPE_OPTIONS, SENIORITY_OPTIONS, RELATION_OPTIONS,
@@ -133,6 +133,16 @@ const isNew = (job) => Date.now() - new Date(job.createdAt) < 3 * 86400000;
  * A post in the list. A link, not a button: selecting a post changes the URL
  * (?job=), so it can be shared, bookmarked and reached with Back.
  */
+// "$250" reads as "$250 referral bonus"; anything longer keeps its own words.
+const bonusLabel = (text) => (/^\$?\d[\d,.]*k?$/i.test(text) ? `${text} referral bonus` : `Referral bonus: ${text}`);
+
+export const ReferralChip = ({ text }) => (
+  <span className="inline-flex min-w-0 max-w-full items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-300">
+    <Gift className="h-3 w-3 flex-shrink-0" aria-hidden="true" />
+    <span className="truncate">{bonusLabel(text)}</span>
+  </span>
+);
+
 export const JobRow = ({ job, to, selected = false, preview = false }) => {
   const body = (
     <>
@@ -156,7 +166,12 @@ export const JobRow = ({ job, to, selected = false, preview = false }) => {
           {job.location && <span className="font-normal text-slate-500 dark:text-slate-400"> · {job.location}</span>}
           {job.workplace && <span className="font-normal text-slate-500 dark:text-slate-400"> · {labelOf(WORKPLACE_OPTIONS, job.workplace)}</span>}
         </p>
-        <VisaBadges visa={job.visa} limit={3} className="mt-2.5" />
+        {(job.visa?.length > 0 || job.referralBonus) && (
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <VisaBadges visa={job.visa} limit={3} />
+            {job.referralBonus && <ReferralChip text={job.referralBonus} />}
+          </div>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
           {formatSalary(job.salaryMin, job.salaryMax) && (
             <span className="font-semibold tabular-nums text-slate-700 dark:text-slate-300">{formatSalary(job.salaryMin, job.salaryMax)}</span>
