@@ -4,8 +4,8 @@ import { agentApiSuite } from './agentApiSuite.js';
 
 agentApiSuite('vercel', async () => {
   const { default: handler } = await import('../api/community/[action].js');
-  const invoke = (req, res, { id, op }) => handler(
-    { ...req, query: { ...req.query, action: 'agent', ...(id ? { id } : {}), ...(op ? { op } : {}) } },
+  const invoke = (req, res, { resource, id, op }) => handler(
+    { ...req, query: { ...req.query, action: 'agent', ...(resource ? { resource } : {}), ...(id ? { id } : {}), ...(op ? { op } : {}) } },
     res,
   );
   // Gomry's webhook, as it reaches the same function.

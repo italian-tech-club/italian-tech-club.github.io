@@ -2050,7 +2050,7 @@ export default async function handler(req, res) {
       case 'unsubscribe': return await handleUnsubscribe(req, res);
       case 'gomry-admin': return await handleGomryAdmin(req, res);
       case 'gomry-webhook': return await handleGomryWebhook(req, res);
-      case 'agent': return await handleAgent(req, res, { id: req.query.id, op: req.query.op });
+      case 'agent': return await handleAgent(req, res, { resource: req.query.resource, id: req.query.id, op: req.query.op });
       case 'agent-photo': return await handleAgent.handlePhoto(req, res, { token: req.query.token });
       case 'jobs': return await handleJobs(req, res);
       default: return res.status(404).json({ success: false, message: 'Not found' });
