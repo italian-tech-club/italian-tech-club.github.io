@@ -33,3 +33,24 @@ export async function jobsApi(path = '', { method = 'GET', body } = {}) {
   }
   return payload;
 }
+
+// The "New" flag on the Jobs link in the community: shown until the member
+// opens the board once, and to nobody after the launch weeks.
+const JOBS_NEW_UNTIL = new Date('2027-02-01');
+const JOBS_SEEN_KEY = 'itc_jobs_seen';
+
+export function jobsTabIsNew() {
+  try {
+    return Date.now() < JOBS_NEW_UNTIL && !localStorage.getItem(JOBS_SEEN_KEY);
+  } catch {
+    return false;
+  }
+}
+
+export function markJobsSeen() {
+  try {
+    localStorage.setItem(JOBS_SEEN_KEY, '1');
+  } catch {
+    // Storage unavailable (private mode): the flag just shows again.
+  }
+}

@@ -15,7 +15,7 @@ import {
   CATEGORY_OPTIONS, VISA_OPTIONS, VISA_FRIENDLY, WORKPLACE_OPTIONS, JOB_LIMITS, labelOf, daysLeft, postedAgo, normalizeUrl, byRelevance,
 } from '../lib/jobOptions';
 import { getCommunitySession, clearMemberSession } from '../lib/memberSession';
-import { jobsApi } from '../lib/jobsClient';
+import { jobsApi, markJobsSeen } from '../lib/jobsClient';
 import { copyText } from '../utils/clipboard';
 import { EASE, fadeRise } from '../lib/motion';
 
@@ -606,6 +606,8 @@ const JobsBoard = () => {
   const jobParam = params.get('job') || '';
   const [search, setSearch] = useState(q);
   const [filtersOpen, setFiltersOpen] = useState(false);
+
+  useEffect(markJobsSeen, []);
 
   // Filters live in the URL so Back, reload and a shared link all keep them.
   const update = useCallback((changes) => {
