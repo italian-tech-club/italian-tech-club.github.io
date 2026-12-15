@@ -24,7 +24,7 @@ const SEND_TIMEOUT_MS = 10 * 1000;
  * Pass `bcc: BCC_EMAILS` to copy the configured admin addresses — see the
  * warning on that constant before doing so.
  */
-export async function sendEmail({ to, subject, html, replyTo, bcc = [], headers }) {
+export async function sendEmail({ to, subject, html, replyTo, bcc = [], headers, attachments = [] }) {
   if (!process.env.RESEND_API_KEY) {
     console.warn('⚠️ RESEND_API_KEY not set — email not sent:', subject);
     return false;
@@ -46,6 +46,7 @@ export async function sendEmail({ to, subject, html, replyTo, bcc = [], headers 
         ...(replyTo ? { reply_to: replyTo } : {}),
         ...(bcc?.length ? { bcc } : {}),
         ...(headers ? { headers } : {}),
+        ...(attachments?.length ? { attachments } : {}),
       }),
       // fetch has no default timeout; a stalled Resend call would hold the
       // caller (an approval, a webhook) until the platform kills it.

@@ -26,6 +26,7 @@ import {
 import ThemeToggle from './ThemeToggle';
 import { getCommunitySession, memberAuthHeaders, clearMemberSession } from '../lib/memberSession';
 import { clearAdminSession } from '../lib/adminSession';
+import { jobsTabIsNew } from '../lib/jobsClient';
 import { ROLE_OPTIONS, LOOKING_FOR_OPTIONS, roleLabel, lookingForLabel, lookingForPhrase } from '../lib/communityOptions';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
@@ -529,6 +530,7 @@ const LockedDirectory = ({ data }) => {
 };
 
 const Community = () => {
+  const [jobsNew] = useState(jobsTabIsNew);
   const navigate = useNavigate();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -677,6 +679,12 @@ const Community = () => {
               </Link>
 
               <div className="flex items-center gap-1 p-1 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
+                <MemberAction to="/community/jobs" icon={Briefcase}>
+                  Jobs
+                  {jobsNew && (
+                    <span className="rounded-full bg-itc-red px-1.5 text-[10px] font-bold uppercase leading-4 tracking-wide text-white">New</span>
+                  )}
+                </MemberAction>
                 <MemberAction to="/community/perks" icon={Ticket}>Perks</MemberAction>
                 <MemberAction to="/community/manage" icon={Pencil}>
                   <span className="sm:hidden">Profile</span>

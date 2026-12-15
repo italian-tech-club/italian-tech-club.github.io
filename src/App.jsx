@@ -24,12 +24,15 @@ import CommunityJoin from './components/CommunityJoin';
 import CommunityManage from './components/CommunityManage';
 import CommunityConnect from './components/CommunityConnect';
 import MemberCard from './components/MemberCard';
-import PrivacyPolicy from './components/PrivacyPolicy';
+// Not PrivacyPolicy.jsx: Brave Shields blocks that file URL in dev and the app goes blank.
+import PrivacyPolicy from './components/Privacy';
 import TermsOfService from './components/TermsOfService';
 import PartnersTeaser from './components/PartnersTeaser';
 import Partners from './components/Partners';
 import PartnerDetail from './components/PartnerDetail';
 import CommunityPerks from './components/CommunityPerks';
+import Jobs, { JobLink } from './components/Jobs';
+import JobForm from './components/JobForm';
 import BenefitVerify from './components/BenefitVerify';
 import Ecosystem from './components/Ecosystem';
 import EcosystemAbout from './components/EcosystemAbout';
@@ -92,6 +95,10 @@ function App() {
       <Route path="/community/manage" element={<CommunityManage />} />
       <Route path="/community/connect" element={<CommunityConnect />} />
       <Route path="/community/perks" element={<CommunityPerks />} />
+      <Route path="/community/jobs" element={<Jobs />} />
+      <Route path="/community/jobs/new" element={<JobForm />} />
+      <Route path="/community/jobs/:id" element={<JobLink />} />
+      <Route path="/community/jobs/:id/edit" element={<JobForm />} />
       <Route path="/m/:slug" element={<MemberCard />} />
       <Route path="/partners" element={<Partners />} />
       <Route path="/partners/:slug" element={<PartnerDetail />} />

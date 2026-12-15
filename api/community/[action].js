@@ -25,6 +25,9 @@ import { resolveProfilePhoto, photoUpdate } from '../../server/utils/profilePhot
 import { sendMemberWelcome } from '../../server/utils/memberWelcome.js';
 import { queueGroupInviteDm, startInviteSender } from '../../server/utils/whatsapp.js';
 import { createAgentApi } from '../../server/utils/agentApi.js';
+import { createJobsApi } from '../../server/utils/jobsApi.js';
+// Registers only the Job and JobAsk models, which this file doesn't declare.
+import Job, { JobAsk } from '../../server/models/Job.js';
 import {
   pickCampaignFields, audienceCounts, campaignFacts, renderForRecipient,
   sendCampaign, sendCampaignTest, PREVIEW_RECIPIENT,
@@ -47,6 +50,7 @@ import {
  *   GET|POST /api/community/gomry-admin     (admin session required; Gomry application queue)
  *   POST   /api/community/gomry-webhook     (Gomry deliveries; shared secret in ?secret=)
  *   GET|POST /api/community/agent           (the agent API; vercel.json rewrites /api/agent/applications/* here)
+ *   GET|POST|PUT /api/community/jobs        (the job board; ?id= and ?op= pick the operation)
  * The segment after /community/ arrives as req.query.action.
  * (Mirror of server/routes/community.js used by the local express server.)
  */
@@ -1803,6 +1807,20 @@ const handleAgent = createAgentApi({
   siteUrl: SITE_URL,
 });
 
+/**
+ * The job board (server/utils/jobsApi.js), served from this function for the
+ * same 12-function reason as the agent API.
+ */
+const handleJobs = createJobsApi({
+  Job,
+  JobAsk,
+  CommunityProfile,
+  findMember: findMemberSession,
+  resolveAdmin,
+  siteUrl: SITE_URL,
+  notifyEmail: ADMIN_NOTIFY_EMAIL,
+});
+
 const GOMRY_WEBHOOK_CHANNELS = new Set(['application', 'contact']);
 
 /**
@@ -2034,6 +2052,7 @@ export default async function handler(req, res) {
       case 'gomry-webhook': return await handleGomryWebhook(req, res);
       case 'agent': return await handleAgent(req, res, { id: req.query.id, op: req.query.op });
       case 'agent-photo': return await handleAgent.handlePhoto(req, res, { token: req.query.token });
+      case 'jobs': return await handleJobs(req, res);
       default: return res.status(404).json({ success: false, message: 'Not found' });
     }
   } catch (error) {
