@@ -8,6 +8,9 @@
  *   POST /api/agent/applications/:id/reject    {notifyApplicant}
  *   POST /api/agent/applications/:id/photo-link   → a one-use link + script that
  *        take the applicant's LinkedIn photo from the agent's own browser
+ *   GET  /api/agent/members?photo=needs-upgrade|all
+ *   POST /api/agent/members/:id/photo-link   same link+script for an existing
+ *        member; the dropped photo saves straight onto that member
  *   GET|POST /api/agent/photo/:token           the browser side of that link
  *
  * One credential, one place: `Authorization: Bearer <ITC_AGENT_API_KEY>`. No
@@ -250,6 +253,42 @@ function inviteView(application, profile, job) {
   const number = normalizeNumber(reviewFromApplication(application).whatsapp);
   const reason = number === '' ? 'no-number' : number === null ? 'bad-number' : 'never-queued';
   return { status: 'not-queued', reason };
+}
+
+
+const MEMBER_ID_RE = /^[a-f0-9]{24}$/i;
+export const PHOTO_TARGET_WIDTH = 800;
+
+/** Pixel width of a stored data-URL photo (JPEG/PNG/WebP/GIF), or null. */
+export function photoWidth(dataUrl) {
+  const match = /^data:image\/[a-z+.-]+;base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl || '').trim());
+  if (!match) return null;
+  const b = Buffer.from(match[1], 'base64');
+  try {
+    if (b.length > 24 && b.toString('ascii', 1, 4) === 'PNG') return b.readUInt32BE(16);
+    if (b.length > 10 && b.toString('ascii', 0, 3) === 'GIF') return b.readUInt16LE(6);
+    if (b.length > 30 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
+      const kind = b.toString('ascii', 12, 16);
+      if (kind === 'VP8X') return 1 + b.readUIntLE(24, 3);
+      if (kind === 'VP8L') return 1 + (((b[22] & 0x3f) << 8) | b[21]);
+      if (kind === 'VP8 ') return b.readUInt16LE(26) & 0x3fff;
+      return null;
+    }
+    if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8) {
+      let i = 2;
+      while (i + 9 < b.length) {
+        if (b[i] !== 0xff) { i += 1; continue; }
+        const marker = b[i + 1];
+        if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+          return b.readUInt16BE(i + 7);
+        }
+        const len = b.readUInt16BE(i + 2);
+        if (len < 2) return null;
+        i += 2 + len;
+      }
+    }
+  } catch { return null; }
+  return null;
 }
 
 export function createAgentApi({
@@ -751,6 +790,62 @@ export function createAgentApi({
     };
   }
 
+
+  async function listMembers(query = {}) {
+    const filter = String(query.photo ?? 'needs-upgrade').trim().toLowerCase();
+    if (!['needs-upgrade', 'all'].includes(filter)) {
+      return { status: 400, body: fail('bad-request', 'photo must be needs-upgrade or all.') };
+    }
+    const profiles = await CommunityProfile.find({ status: { $in: ['approved', 'unclaimed'] } })
+      .select('firstName lastName status linkedIn profilePic').lean();
+    const members = profiles.map((profile) => {
+      const width = photoWidth(profile.profilePic);
+      return {
+        id: String(profile._id),
+        name: `${profile.firstName || ''} ${profile.lastName || ''}`.trim(),
+        status: profile.status,
+        hasLinkedIn: Boolean(linkedInSlug(profile.linkedIn)),
+        hasPhoto: Boolean(profile.profilePic),
+        photoWidth: width,
+        needsUpgrade: !profile.profilePic || width === null || width < PHOTO_TARGET_WIDTH,
+      };
+    }).filter((m) => filter === 'all' || m.needsUpgrade);
+    return { status: 200, body: { success: true, hub: AGENT_HUB, photo: filter, count: members.length, members } };
+  }
+
+  async function memberPhotoLink(id) {
+    if (typeof id !== 'string' || !MEMBER_ID_RE.test(id)) {
+      return { status: 400, body: fail('bad-request', 'That is not a member id.') };
+    }
+    const profile = await CommunityProfile.findOne({ _id: id, status: { $in: ['approved', 'unclaimed'] } })
+      .select('firstName lastName linkedIn').lean();
+    if (!profile) return { status: 404, body: fail('not-found', 'No such member.') };
+    const slug = linkedInSlug(profile.linkedIn);
+    if (!slug) return { status: 409, body: fail('no-linkedin', 'This member has no LinkedIn profile link on file.') };
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + PHOTO_LINK_MS);
+    await AgentAction.create({
+      kind: 'photo-link', applicationId: `member:${id}`, result: 'link-created', httpStatus: 200,
+      expiresAt: new Date(Date.now() + AUDIT_TTL_MS),
+    });
+    await AgentPhotoDrop.create({ tokenHash: sha256(token).toString('hex'), profileId: profile._id, slug, keyId: keyFingerprint(), expiresAt });
+    console.log(`AgentAPI: member photo link for ${id}`);
+    return {
+      status: 200,
+      body: {
+        success: true, hub: AGENT_HUB, memberId: id,
+        openUrl: `${siteUrl}/api/agent/photo/${token}`,
+        script: photoHandoffScript(`${siteUrl}/agent-photo.html`, { token }),
+        expiresAt,
+        steps: [
+          'Open openUrl in the browser where you are signed in to LinkedIn. It lands on the member\'s profile.',
+          `Run script in that tab. It fetches the 800px render and sends the photo to ${new URL(siteUrl).host}; it saves straight onto the member.`,
+          'Verify with GET /api/agent/members?photo=all that photoWidth is 800.',
+        ],
+      },
+    };
+  }
+
   /** The drop record a browser-side token names, while it is still usable. */
   async function liveDrop(token) {
     if (typeof token !== 'string' || !PHOTO_TOKEN_RE.test(token)) return null;
@@ -766,6 +861,13 @@ export function createAgentApi({
 
   /** Save a dropped photo now if the applicant is already a member. */
   async function applyDrop(drop) {
+    if (drop.profileId) {
+      const member = await CommunityProfile.findOne({ _id: drop.profileId }).select('_id').lean();
+      if (!member) return false;
+      await savePhoto(member._id, drop.photo);
+      await AgentPhotoDrop.updateOne({ _id: drop._id }, { $set: { appliedAt: new Date() } });
+      return true;
+    }
     const record = await AgentApproval.findOne({ applicationId: drop.applicationId }).lean();
     const profile = record?.profileId
       ? await CommunityProfile.findOne({ _id: record.profileId }).select('_id').lean()
@@ -803,7 +905,7 @@ export function createAgentApi({
     if (!taken) return goneLink;
 
     const applied = await applyDrop(taken);
-    console.log(`AgentAPI: photo dropped for ${drop.applicationId} -> ${applied ? 'saved on the member' : 'waiting for approval'}`);
+    console.log(`AgentAPI: photo dropped for ${drop.profileId ? `member:${drop.profileId}` : drop.applicationId} -> ${applied ? 'saved on the member' : 'waiting for approval'}`);
     return {
       status: 200,
       body: {
@@ -880,7 +982,19 @@ export function createAgentApi({
     body: fail('timeout', 'Gomry is slow and this decision did not finish in time. Send the same request again to finish it: that is safe, completes whatever is missing and sends nothing twice. It may answer 409 in-progress for up to two minutes first.'),
   });
 
-  async function route(req, { id, op }, deadlineAt) {
+  async function route(req, { resource, id, op }, deadlineAt) {
+    if (resource === 'members') {
+      if (id === undefined || id === null || id === '') {
+        if (req.method !== 'GET') return { status: 405, allow: 'GET', body: fail('method-not-allowed', 'Use GET.') };
+        return withDeadline(listMembers(req.query), deadlineAt - Date.now(), readTimeout);
+      }
+      if (op !== 'photo-link') return { status: 404, body: fail('not-found', 'Unknown action. Use photo-link.') };
+      if (req.method !== 'POST') return { status: 405, allow: 'POST', body: fail('method-not-allowed', 'Use POST.') };
+      return withDeadline(memberPhotoLink(id), deadlineAt - Date.now(), readTimeout);
+    }
+    if (resource && resource !== 'applications') {
+      return { status: 404, body: fail('not-found', 'Unknown resource. Use applications or members.') };
+    }
     if (id === undefined || id === null || id === '') {
       if (req.method !== 'GET') return { status: 405, allow: 'GET', body: fail('method-not-allowed', 'Use GET.') };
       return withDeadline(list(req.query), deadlineAt - Date.now(), readTimeout);

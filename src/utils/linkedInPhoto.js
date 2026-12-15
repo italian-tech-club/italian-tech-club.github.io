@@ -68,7 +68,7 @@ export const photoHandoffScript = (targetUrl, fields = {}) => {
   let photo = img.currentSrc;
   try {
     // currentSrc is a small render; fetch the 800px one, fall back if refused.
-    const big = photo.replace(/displayphoto-(shrink|scale)_\d+_\d+/g, 'displayphoto-shrink_800_800');
+    const big = photo.replace(/displayphoto-(shrink|scale)_\\d+_\\d+/g, 'displayphoto-shrink_800_800');
     let response = big !== photo ? await fetch(big, { credentials: 'omit' }) : null;
     if (!response || !response.ok) response = await fetch(photo, { credentials: 'omit' });
     if (!response.ok) throw new Error('photo fetch refused');

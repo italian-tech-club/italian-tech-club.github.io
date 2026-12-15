@@ -19,6 +19,7 @@ import { awaitingWelcomeFilter, sendMemberWelcome } from '../server/utils/member
 
 const KEY = 'agent-key-for-tests-0123456789abcdef';
 const PHOTO = `data:image/jpeg;base64,${Buffer.alloc(1200, 7).toString('base64')}`;
+const jpeg = (width) => { const b = Buffer.alloc(700, 0); b[0]=0xff; b[1]=0xd8; b[2]=0xff; b[3]=0xc0; b.writeUInt16BE(17,4); b[6]=8; b.writeUInt16BE(width,7); b.writeUInt16BE(width,9); return `data:image/jpeg;base64,${b.toString('base64')}`; };
 
 // Everything private an applicant gave us. None of it may appear in a response.
 const PRIVATE = ['sofia@example.test', 'giulia@example.test', 'luca@example.test', '2125550123', '+1 212 555 0123', 'linkedin.com/in/'];
@@ -138,7 +139,7 @@ export function agentApiSuite(name, load) {
   let net;
   const models = {};
 
-  async function call({ method = 'GET', id, op, query = {}, headers, body } = {}) {
+  async function call({ method = 'GET', resource, id, op, query = {}, headers, body } = {}) {
     const req = {
       method,
       headers: headers ?? { authorization: `Bearer ${KEY}` },
@@ -146,7 +147,7 @@ export function agentApiSuite(name, load) {
       body,
     };
     const res = response();
-    await invoke(req, res, { id, op });
+    await invoke(req, res, { resource, id, op });
     return res;
   }
 
@@ -890,7 +891,7 @@ export function agentApiSuite(name, load) {
         }],
         createElement: () => ({ getContext: () => ({ drawImage() {} }), toDataURL: () => PHOTO }),
       },
-      fetch: async () => ({ blob: async () => ({}) }),
+      fetch: async () => ({ ok: true, blob: async () => ({}) }),
       createImageBitmap: async () => ({ width: 1600, height: 1600 }),
     };
     assert.match(await vm.runInNewContext(link.body.script, tab), /Photo sent/);
@@ -922,6 +923,51 @@ export function agentApiSuite(name, load) {
     assert.deepEqual(posted, [`/api/agent/photo/${tokenOf(link)}`], 'same-origin, relative URL');
     assert.equal(page.window.location.hash, '', 'the photo and token leave the address bar');
     assert.equal((await approve(SOFIA)).body.photo, 'saved');
+  });
+
+
+  test(`${name}: member photo upgrade list, link and drop save at 800`, async () => {
+    const alberto = await models.CommunityProfile.create({
+      firstName: 'Alberto', lastName: 'Vendramini', email: 'alberto@example.test',
+      linkedIn: 'https://www.linkedin.com/in/alberto-private', profilePic: jpeg(400),
+      profession: 'Engineer', status: 'approved',
+    });
+    await models.CommunityProfile.create({
+      firstName: 'No', lastName: 'Link', email: 'nolink@example.test', linkedIn: '',
+      profilePic: null, profession: 'Engineer', status: 'unclaimed',
+    });
+    await models.CommunityProfile.create({
+      firstName: 'Pending', lastName: 'Person', email: 'pending@example.test',
+      linkedIn: 'https://www.linkedin.com/in/pending-private', profilePic: jpeg(400),
+      profession: 'Engineer', status: 'pending',
+    });
+    const list = await call({ resource: 'members', query: { photo: 'needs-upgrade' } });
+    assert.equal(list.statusCode, 200, JSON.stringify(list.body));
+    const row = list.body.members.find((m) => m.id === String(alberto._id));
+    assert.equal(row.photoWidth, 400);
+    assert.equal(row.needsUpgrade, true);
+    assert.equal(row.hasLinkedIn, true);
+    assert.ok(!JSON.stringify(list.body).includes('alberto@example.test'));
+    assert.ok(!JSON.stringify(list.body).includes('alberto-private'));
+    assert.ok(!list.body.members.some((m) => m.name === 'Pending Person'));
+    assert.equal((await call({ resource: 'members', query: { photo: 'bogus' } })).statusCode, 400);
+    assert.equal((await call({ method: 'POST', resource: 'members', id: 'bad', op: 'photo-link' })).statusCode, 400);
+    const nolink = list.body.members.find((m) => m.name === 'No Link');
+    assert.equal((await call({ method: 'POST', resource: 'members', id: nolink.id, op: 'photo-link' })).body.error, 'no-linkedin');
+
+    const link = await call({ method: 'POST', resource: 'members', id: String(alberto._id), op: 'photo-link' });
+    assert.equal(link.statusCode, 200, JSON.stringify(link.body));
+    assert.ok(link.body.script.includes('shrink_800_800'));
+    assert.ok(link.body.script.includes(String.raw`displayphoto-(shrink|scale)_\d+_\d+`));
+    assertNoPrivateData(link.body);
+    const dropped = await photoPage(tokenOf(link), { body: { photo: jpeg(800), profile: '/in/alberto-private/' } });
+    assert.equal(dropped.body.result, 'saved');
+    const after = await call({ resource: 'members', query: { photo: 'all' } });
+    const upgraded = after.body.members.find((m) => m.id === String(alberto._id));
+    assert.equal(upgraded.photoWidth, 800);
+    assert.equal(upgraded.needsUpgrade, false);
+    const needs = await call({ resource: 'members', query: { photo: 'needs-upgrade' } });
+    assert.ok(!needs.body.members.some((m) => m.id === String(alberto._id)));
   });
 
   test(`${name}: wrong methods and unknown actions`, async () => {

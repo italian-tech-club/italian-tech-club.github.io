@@ -36,6 +36,8 @@ app.use('/api/partners', partnersRoutes);
 app.all('/api/agent/applications', (req, res) => handleAgentRequest(req, res));
 app.all('/api/agent/applications/:id', (req, res) => handleAgentRequest(req, res, req.params));
 app.all('/api/agent/applications/:id/:op', (req, res) => handleAgentRequest(req, res, req.params));
+app.all('/api/agent/members', (req, res) => handleAgentRequest(req, res, { resource: 'members' }));
+app.all('/api/agent/members/:id/:op', (req, res) => handleAgentRequest(req, res, { resource: 'members', ...req.params }));
 app.all('/api/agent/photo/:token', (req, res) => handleAgentRequest.handlePhoto(req, res, req.params));
 
 // The pretty poster URL marketing email points at. Rewritten in vercel.json in

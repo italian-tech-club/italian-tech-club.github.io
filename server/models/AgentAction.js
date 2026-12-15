@@ -81,7 +81,8 @@ export const AgentApproval = mongoose.models.AgentApproval || mongoose.model('Ag
  */
 const photoDropSchema = new mongoose.Schema({
   tokenHash: { type: String, required: true, unique: true },
-  applicationId: { type: String, required: true, index: true },
+  applicationId: { type: String, default: null, index: true },
+  profileId: { type: mongoose.Schema.Types.ObjectId, default: null, index: true },
   slug: { type: String, required: true },
   keyId: { type: String, required: true },
   photo: { type: String, default: null },
