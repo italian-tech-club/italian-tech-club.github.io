@@ -17,6 +17,9 @@
  *     ],
  *   }
  *
+ * frequency: 'monthly' is the low-upkeep form: once a month, with each date
+ * announced in the members' WhatsApp chat. It generates no dates at all.
+ *
  * Individual gatherings that already happened live on as ordinary event documents
  * tagged with the same `series` slug — that's how each date carries its own poster
  * and photos. A tagged event always wins over the date the rule would generate.
@@ -81,8 +84,12 @@ export const formatLongDate = (dateString) => {
 export const isRecurring = (event) =>
   !!event?.recurrence?.startDate && Number(event.recurrence.interval) >= 1;
 
-// "Every 3 weeks" / "Every other week" / "Weekly"
+// Once a month, date announced in the WhatsApp chat: no dates on the site.
+export const isAnnounced = (recurrence) => recurrence?.frequency === 'monthly';
+
+// "Every 3 weeks" / "Every other week" / "Weekly" / "Once a month"
 export const describeCadence = (recurrence) => {
+  if (isAnnounced(recurrence)) return 'Once a month';
   const interval = Number(recurrence?.interval) || 1;
   if (interval === 1) return 'Weekly';
   if (interval === 2) return 'Every other week';
@@ -92,6 +99,7 @@ export const describeCadence = (recurrence) => {
 // "Every 3 weeks on Thursdays"
 export const describeRecurrence = (recurrence) => {
   if (!recurrence?.startDate) return '';
+  if (isAnnounced(recurrence)) return 'Once a month';
   const weekday = WEEKDAYS_PLURAL[parseLocalDate(recurrence.startDate).getDay()];
   const interval = Number(recurrence.interval) || 1;
   if (interval === 1) return `Every ${weekday.slice(0, -1)}`;
@@ -110,7 +118,7 @@ export const describeRecurrence = (recurrence) => {
  * @param {number} limit    how many gatherings to return
  */
 export const expandOccurrences = (event, { from = startOfToday(), limit = 6, exclude } = {}) => {
-  if (!isRecurring(event)) return [];
+  if (!isRecurring(event) || isAnnounced(event.recurrence)) return [];
 
   const rule = event.recurrence;
   const interval = Number(rule.interval) || 1;

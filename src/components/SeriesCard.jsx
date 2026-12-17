@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { MapPin, Lock, CalendarPlus, Repeat, Images } from 'lucide-react';
-import { describeRecurrence, formatShortDate, formatWeekdayDate } from '../lib/eventSchedule';
+import { Link } from 'react-router-dom';
+import { MapPin, Lock, CalendarPlus, Repeat, Images, Clock, MessageCircle, ArrowRight } from 'lucide-react';
+import { describeRecurrence, formatShortDate, formatWeekdayDate, isAnnounced } from '../lib/eventSchedule';
+import { getCommunitySession } from '../lib/memberSession';
 import { buildEventIcs, downloadIcs } from '../lib/ics';
 import { EASE, hoverSpring } from '../lib/motion';
 
@@ -14,8 +16,13 @@ import { EASE, hoverSpring } from '../lib/motion';
  * the carousel.
  */
 const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
-  const [posterFailed, setPosterFailed] = useState(false);
-  const showPoster = event.poster && !posterFailed;
+  // Remember which poster failed, not just that one did: the bundled fallback's
+  // poster can fail before the real one arrives on the same card.
+  const [failedPoster, setFailedPoster] = useState(null);
+  const showPoster = event.poster && failedPoster !== event.poster;
+  // Once a month, date announced in the WhatsApp chat: no dates to show.
+  const announced = isAnnounced(event.recurrence);
+  const [isMember] = useState(() => !!getCommunitySession());
 
   const nightsWithPhotos = editions.filter(
     (edition) => (edition.galleryCount ?? edition.gallery?.length ?? 0) > 0
@@ -77,7 +84,7 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
                 src={event.poster}
                 alt={`${event.title} poster`}
                 className="w-full h-full object-cover"
-                onError={() => setPosterFailed(true)}
+                onError={() => setFailedPoster(event.poster)}
               />
             </div>
           )}
@@ -95,11 +102,19 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
               <span className="font-mono text-[11px] font-bold uppercase tracking-[0.25em] text-itc-green">
                 Next
               </span>
-              <span className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
-                {formatWeekdayDate(event.date)}
-              </span>
-              {event.time && (
-                <span className="text-base font-medium text-white/60">{event.time}</span>
+              {announced ? (
+                <span className="text-xl md:text-2xl font-extrabold tracking-tight text-white">
+                  Date announced in the members' WhatsApp chat
+                </span>
+              ) : (
+                <>
+                  <span className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+                    {formatWeekdayDate(event.date)}
+                  </span>
+                  {event.time && (
+                    <span className="text-base font-medium text-white/60">{event.time}</span>
+                  )}
+                </>
               )}
             </div>
 
@@ -108,6 +123,12 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
                 <MapPin className="w-4 h-4 text-white/40 flex-shrink-0" />
                 {event.location}
               </span>
+              {announced && event.time && (
+                <span className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-white/40 flex-shrink-0" />
+                  {event.time}
+                </span>
+              )}
             </div>
 
             {event.note && (
@@ -160,18 +181,35 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
           </ul>
         )}
 
-        <div className="flex items-center px-6 md:px-8 py-4 md:border-l md:border-white/10">
-          <motion.button
-            type="button"
-            onClick={addToCalendar}
-            whileHover={{ y: -1 }}
-            transition={hoverSpring}
-            className="flex items-center gap-2 text-sm font-medium text-white/60 hover:text-white transition-colors whitespace-nowrap"
-          >
-            <CalendarPlus className="w-4 h-4" />
-            Add the series to your calendar
-          </motion.button>
-        </div>
+        {announced ? (
+          <div className="flex flex-grow flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 md:px-8 py-4">
+            <span className="flex items-center gap-2 text-sm text-white/70">
+              <MessageCircle className="w-4 h-4 text-itc-green flex-shrink-0" />
+              {isMember ? 'Watch the members\' WhatsApp chat for this month\'s date.' : 'The date goes out in the members\' WhatsApp chat.'}
+            </span>
+            {!isMember && (
+              <Link
+                to="/community/join"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold bg-itc-green text-white hover:bg-white hover:text-slate-900 transition-colors whitespace-nowrap"
+              >
+                Become a member to join the chat <ArrowRight className="w-4 h-4" />
+              </Link>
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center px-6 md:px-8 py-4 md:border-l md:border-white/10">
+            <motion.button
+              type="button"
+              onClick={addToCalendar}
+              whileHover={{ y: -1 }}
+              transition={hoverSpring}
+              className="flex items-center gap-2 text-sm font-medium text-white/60 hover:text-white transition-colors whitespace-nowrap"
+            >
+              <CalendarPlus className="w-4 h-4" />
+              Add the series to your calendar
+            </motion.button>
+          </div>
+        )}
       </div>
     </motion.article>
   );

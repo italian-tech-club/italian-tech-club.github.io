@@ -11,8 +11,8 @@
     "gallery": [],
     "series": "posto-fisso",
     "recurrence": {
-      "frequency": "weekly",
-      "interval": 3,
+      "frequency": "monthly",
+      "interval": 1,
       "startDate": "2026-08-13",
       "until": null,
       "skipDates": [],
