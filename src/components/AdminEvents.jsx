@@ -27,13 +27,15 @@ const postSignOut = (token) => fetch(`${API_URL}/api/admin/auth`, {
 
 const EVENT_TYPES = ['Networking', 'Talk', 'Launch Party', "Members' Dinner", "Members' Brunch", "Members' Aperitivo"];
 
-// The club's standing series runs every 3 weeks, so that's the default cadence.
+// A new series starts as "once a month, date announced in WhatsApp": nothing to
+// maintain. The weekly cadence keeps 3 weeks as its starting interval.
 const DEFAULT_INTERVAL_WEEKS = 3;
 
 // How many upcoming gatherings the form previews.
 const PREVIEW_OCCURRENCES = 5;
 
 const EMPTY_RECURRENCE = {
+  frequency: 'monthly',
   interval: DEFAULT_INTERVAL_WEEKS,
   until: '',
   skipDates: [],
@@ -101,6 +103,7 @@ const eventToForm = (event, allEvents = []) => ({
   series: event.series || '',
   recurrence: event.recurrence
     ? {
+        frequency: event.recurrence.frequency === 'monthly' ? 'monthly' : 'weekly',
         interval: event.recurrence.interval || DEFAULT_INTERVAL_WEEKS,
         until: event.recurrence.until || '',
         skipDates: event.recurrence.skipDates || [],
@@ -117,7 +120,9 @@ const eventToForm = (event, allEvents = []) => ({
 const formToRecurrence = (recurrence, startDate) => {
   if (!recurrence || !startDate) return null;
   return {
-    frequency: 'weekly',
+    // Monthly ignores interval, skips and exceptions but keeps them, so
+    // switching back to weekly restores the old schedule.
+    frequency: recurrence.frequency === 'monthly' ? 'monthly' : 'weekly',
     interval: Number(recurrence.interval) || 1,
     startDate,
     until: recurrence.until?.trim() || null,
@@ -243,6 +248,7 @@ const LoginGate = ({ error: externalError }) => {
 const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
   const [skipDraft, setSkipDraft] = useState('');
   const enabled = !!recurrence;
+  const monthly = recurrence?.frequency === 'monthly';
 
   const rule = useMemo(() => formToRecurrence(recurrence, startDate), [recurrence, startDate]);
 
@@ -286,18 +292,43 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
 
       {enabled && (
         <div className="mt-4 space-y-4">
+          <div role="radiogroup" aria-label="Cadence" className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            {[
+              ['monthly', 'Once a month', "The date is announced in the members' WhatsApp chat. Nothing to keep up to date."],
+              ['weekly', 'Every few weeks', 'A fixed day, with skipped dates and exceptions when it moves.'],
+            ].map(([value, title, hint]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={monthly === (value === 'monthly')}
+                onClick={() => patch({ frequency: value })}
+                className={`text-left p-3 rounded-xl border transition-colors ${
+                  monthly === (value === 'monthly')
+                    ? 'border-itc-green bg-itc-green/10'
+                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300'
+                }`}
+              >
+                <span className="block text-sm font-bold text-slate-900 dark:text-white">{title}</span>
+                <span className="block mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</span>
+              </button>
+            ))}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className={labelClass}>Repeats every … weeks</label>
-              <input
-                type="number"
-                min="1"
-                max="52"
-                value={recurrence.interval}
-                onChange={(e) => patch({ interval: e.target.value })}
-                className={inputClass}
-              />
-            </div>
+            {!monthly && (
+              <div>
+                <label className={labelClass}>Repeats every … weeks</label>
+                <input
+                  type="number"
+                  min="1"
+                  max="52"
+                  value={recurrence.interval}
+                  onChange={(e) => patch({ interval: e.target.value })}
+                  className={inputClass}
+                />
+              </div>
+            )}
             <div>
               <label className={labelClass}>Ends on (optional)</label>
               <input
@@ -309,128 +340,136 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
             </div>
           </div>
 
-          {preview.length > 0 && (
+          {monthly ? (
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              <span className="font-bold uppercase tracking-wider">{describeCadence(rule)}</span>
-              {' — '}
-              {preview.map((occurrence) => formatShortDate(occurrence.date)).join(' · ')} …
+              The site shows <span className="font-bold">Once a month</span>, says the date is announced in the members' WhatsApp chat, and points visitors to membership.
             </p>
-          )}
+          ) : (
+            <>
+            {preview.length > 0 && (
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="font-bold uppercase tracking-wider">{describeCadence(rule)}</span>
+                {' — '}
+                {preview.map((occurrence) => formatShortDate(occurrence.date)).join(' · ')} …
+              </p>
+            )}
 
-          <div>
-            <label className={labelClass}>Skipped dates</label>
-            <div className="flex flex-wrap gap-2 mb-2">
-              {recurrence.skipDates.map((date) => (
-                <span
-                  key={date}
-                  className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
-                >
-                  {date}
-                  <button
-                    type="button"
-                    onClick={() => patch({ skipDates: recurrence.skipDates.filter((d) => d !== date) })}
-                    className="text-slate-400 hover:text-itc-red transition-colors"
+            <div>
+              <label className={labelClass}>Skipped dates</label>
+              <div className="flex flex-wrap gap-2 mb-2">
+                {recurrence.skipDates.map((date) => (
+                  <span
+                    key={date}
+                    className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
                   >
-                    <X className="w-3 h-3" />
-                  </button>
-                </span>
-              ))}
-            </div>
-            <div className="flex gap-2">
-              <input
-                type="date"
-                value={skipDraft}
-                onChange={(e) => setSkipDraft(e.target.value)}
-                className={inputClass}
-              />
-              <button
-                type="button"
-                onClick={addSkipDate}
-                className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex-shrink-0"
-              >
-                Skip
-              </button>
-            </div>
-            <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5">
-              Use the generated date (the one the cadence lands on), not the replacement.
-            </p>
-          </div>
-
-          <div>
-            <label className={labelClass}>Exceptions ({recurrence.overrides.length})</label>
-            <div className="space-y-3">
-              {recurrence.overrides.map((override, index) => (
-                <div key={index} className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                    <div>
-                      <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Scheduled date</span>
-                      <input
-                        type="date"
-                        value={override.occurrence || ''}
-                        onChange={(e) => patchOverride(index, { occurrence: e.target.value })}
-                        className={inputClass}
-                      />
-                    </div>
-                    <div>
-                      <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Moved to</span>
-                      <input
-                        type="date"
-                        value={override.date || ''}
-                        onChange={(e) => patchOverride(index, { date: e.target.value })}
-                        className={inputClass}
-                      />
-                    </div>
-                  </div>
-                  <input
-                    type="text"
-                    value={override.time || ''}
-                    onChange={(e) => patchOverride(index, { time: e.target.value })}
-                    placeholder="Different time (optional)"
-                    className={inputClass}
-                  />
-                  <input
-                    type="text"
-                    value={override.location || ''}
-                    onChange={(e) => patchOverride(index, { location: e.target.value })}
-                    placeholder="Different venue (optional)"
-                    className={inputClass}
-                  />
-                  <input
-                    type="text"
-                    value={override.note || ''}
-                    onChange={(e) => patchOverride(index, { note: e.target.value })}
-                    placeholder="Note shown on the card, e.g. Moved for Thanksgiving"
-                    className={inputClass}
-                  />
-                  <div className="flex items-center justify-between">
-                    <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={!!override.cancelled}
-                        onChange={(e) => patchOverride(index, { cancelled: e.target.checked })}
-                        className="w-3.5 h-3.5 rounded accent-itc-red"
-                      />
-                      Cancelled
-                    </label>
+                    {date}
                     <button
                       type="button"
-                      onClick={() => patch({ overrides: recurrence.overrides.filter((_, i) => i !== index) })}
-                      className="text-xs font-medium text-slate-400 hover:text-itc-red transition-colors"
+                      onClick={() => patch({ skipDates: recurrence.skipDates.filter((d) => d !== date) })}
+                      className="text-slate-400 hover:text-itc-red transition-colors"
                     >
-                      Remove
+                      <X className="w-3 h-3" />
                     </button>
-                  </div>
-                </div>
-              ))}
+                  </span>
+                ))}
+              </div>
+              <div className="flex gap-2">
+                <input
+                  type="date"
+                  value={skipDraft}
+                  onChange={(e) => setSkipDraft(e.target.value)}
+                  className={inputClass}
+                />
+                <button
+                  type="button"
+                  onClick={addSkipDate}
+                  className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex-shrink-0"
+                >
+                  Skip
+                </button>
+              </div>
+              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5">
+                Use the generated date (the one the cadence lands on), not the replacement.
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={() => patch({ overrides: [...recurrence.overrides, { occurrence: '' }] })}
-              className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
-            >
-              <Plus className="w-4 h-4" /> Add exception
-            </button>
-          </div>
+
+            <div>
+              <label className={labelClass}>Exceptions ({recurrence.overrides.length})</label>
+              <div className="space-y-3">
+                {recurrence.overrides.map((override, index) => (
+                  <div key={index} className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Scheduled date</span>
+                        <input
+                          type="date"
+                          value={override.occurrence || ''}
+                          onChange={(e) => patchOverride(index, { occurrence: e.target.value })}
+                          className={inputClass}
+                        />
+                      </div>
+                      <div>
+                        <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Moved to</span>
+                        <input
+                          type="date"
+                          value={override.date || ''}
+                          onChange={(e) => patchOverride(index, { date: e.target.value })}
+                          className={inputClass}
+                        />
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      value={override.time || ''}
+                      onChange={(e) => patchOverride(index, { time: e.target.value })}
+                      placeholder="Different time (optional)"
+                      className={inputClass}
+                    />
+                    <input
+                      type="text"
+                      value={override.location || ''}
+                      onChange={(e) => patchOverride(index, { location: e.target.value })}
+                      placeholder="Different venue (optional)"
+                      className={inputClass}
+                    />
+                    <input
+                      type="text"
+                      value={override.note || ''}
+                      onChange={(e) => patchOverride(index, { note: e.target.value })}
+                      placeholder="Note shown on the card, e.g. Moved for Thanksgiving"
+                      className={inputClass}
+                    />
+                    <div className="flex items-center justify-between">
+                      <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={!!override.cancelled}
+                          onChange={(e) => patchOverride(index, { cancelled: e.target.checked })}
+                          className="w-3.5 h-3.5 rounded accent-itc-red"
+                        />
+                        Cancelled
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => patch({ overrides: recurrence.overrides.filter((_, i) => i !== index) })}
+                        className="text-xs font-medium text-slate-400 hover:text-itc-red transition-colors"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={() => patch({ overrides: [...recurrence.overrides, { occurrence: '' }] })}
+                className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+              >
+                <Plus className="w-4 h-4" /> Add exception
+              </button>
+            </div>
+            </>
+          )}
         </div>
       )}
     </div>

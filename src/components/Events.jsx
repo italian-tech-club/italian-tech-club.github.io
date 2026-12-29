@@ -9,11 +9,13 @@ import {
   expandOccurrences,
   formatEventDate,
   formatShortDate,
+  isAnnounced,
   isRecurring,
   lastOccurrence,
   nextOccurrence,
   parseLocalDate,
   startOfToday,
+  toISODate,
 } from '../lib/eventSchedule';
 import SectionEyebrow from './SectionEyebrow';
 import SeriesCard from './SeriesCard';
@@ -385,6 +387,23 @@ const Events = ({ showAll = false }) => {
     const past = [];
 
     events.forEach((event) => {
+      if (isRecurring(event) && isAnnounced(event.recurrence)) {
+        // No dates to roll forward: it stays at the top of Upcoming until it ends.
+        const editions = editionsOf(events, event.series);
+        const until = event.recurrence.until ? parseLocalDate(event.recurrence.until) : null;
+        if (!until || until >= today) {
+          upcoming.push({
+            ...event,
+            date: toISODate(today),
+            editions: editions.filter((edition) => parseLocalDate(edition.date) < today),
+            following: [],
+          });
+        } else {
+          past.push(event);
+        }
+        return;
+      }
+
       if (isRecurring(event)) {
         const editions = editionsOf(events, event.series);
         // A night that exists as its own event wins over the generated date.
@@ -457,7 +476,7 @@ const Events = ({ showAll = false }) => {
               Join our exclusive gatherings in the heart of New York City.
               Connect with fellow Italian innovators over tech talks, aperitivos, and dinners —
               plus <span className="font-medium text-slate-900 dark:text-white">Il Posto Fisso</span>,
-              our standing aperitivo that comes back every three weeks.
+              our standing aperitivo, once a month.
             </p>
           </motion.div>
         </div>

@@ -17,7 +17,9 @@ const recurrenceOverrideSchema = new mongoose.Schema({
 // A recurring series is stored as a single event document carrying this rule;
 // individual gatherings are expanded on the client (see src/lib/eventSchedule.js).
 const recurrenceSchema = new mongoose.Schema({
-  frequency: { type: String, enum: ['weekly'], default: 'weekly' },
+  // 'monthly': once a month, the date announced in the members' WhatsApp chat,
+  // so no dates are generated and interval, skips and overrides go unused.
+  frequency: { type: String, enum: ['weekly', 'monthly'], default: 'weekly' },
   interval: { type: Number, min: 1, max: 52, default: 1 },
   startDate: { type: String, required: true, trim: true, match: ISO_DATE },
   until: { type: String, trim: true, default: null },
