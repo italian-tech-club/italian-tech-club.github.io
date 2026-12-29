@@ -682,7 +682,7 @@ export const ORGS = [
     tie: 'partner',
     tieNote:
       'Partner since December 2026: Italian researchers at MSK, Weill Cornell and Rockefeller, with a survival guide for new arrivals. The same landing problem we solve, one discipline over.',
-    logo: '/images/partners/airicerca-ny.png',
+    logo: '/images/partners/airicerca-ny-mark.png',
     blurb:
       'The New York chapter of the international association of Italian researchers — free membership, events with Memorial Sloan Kettering, Weill Cornell and Rockefeller, under Consulate patronage.',
     tags: ['research', 'community', 'partner'],
