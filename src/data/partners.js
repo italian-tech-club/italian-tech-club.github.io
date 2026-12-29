@@ -104,6 +104,44 @@ export const PARTNERS = [
       blurb: 'Every talk, screening and exhibition the Institute runs lands here first.',
     },
   },
+  {
+    slug: 'airicerca-ny',
+    name: 'AIRIcerca New York Chapter',
+    shortName: 'AIRIcerca NY',
+    tagline: 'International Association of Italian Researchers',
+    url: 'https://www.newyork.airicerca.org/',
+    location: 'New York',
+    // Colour mark on white, the only asset the chapter publishes.
+    logo: '/images/partners/airicerca-ny.png',
+    logoOnDark: false,
+    partnerSince: 'December 2026',
+    blurb:
+      "The New York chapter of AIRIcerca, the international association of Italian researchers. Several hundred researchers across the city's universities and institutes, at every career stage, brought together through scientific seminars, cultural events and professional development.",
+    benefits: [],
+    access: [
+      {
+        title: 'Scientific seminars',
+        details:
+          'Talks by Italian researchers working in New York, across disciplines, including events with Memorial Sloan Kettering, Weill Cornell and Rockefeller.',
+      },
+      {
+        title: 'Italian researchers in New York',
+        details:
+          'A way into several hundred Italian scientists, from PhD students to faculty: the people behind the research the next startups are built on.',
+      },
+      {
+        title: 'Landing in New York',
+        details:
+          'Cultural events and a peer network for researchers new to the city, the same landing problem the club solves for tech.',
+      },
+    ],
+    signup: {
+      label: 'Join AIRIcerca NY, free',
+      shortLabel: 'Join free',
+      url: 'https://forms.gle/9MX82RRGBQVdE6cR6',
+      blurb: 'Free membership: their newsletter, WhatsApp group and Slack.',
+    },
+  },
 ];
 
 export const activeBenefits = (partner) => partner.benefits.filter((benefit) => benefit.active);

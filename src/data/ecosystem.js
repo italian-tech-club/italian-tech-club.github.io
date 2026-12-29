@@ -678,12 +678,14 @@ export const ORGS = [
     cluster: 'research',
     url: 'https://www.newyork.airicerca.org',
     city: 'New York, NY',
-    tie: 'none',
+    since: '2021',
+    tie: 'partner',
     tieNote:
-      "Italian researchers at MSK, Weill Cornell and Rockefeller, with a survival guide for new arrivals. The same landing problem we solve, one discipline over.",
+      'Partner since December 2026: Italian researchers at MSK, Weill Cornell and Rockefeller, with a survival guide for new arrivals. The same landing problem we solve, one discipline over.',
+    logo: '/images/partners/airicerca-ny.png',
     blurb:
       'The New York chapter of the international association of Italian researchers — free membership, events with Memorial Sloan Kettering, Weill Cornell and Rockefeller, under Consulate patronage.',
-    tags: ['research', 'community'],
+    tags: ['research', 'community', 'partner'],
   },
   {
     id: 'casa-italiana',
