@@ -38,9 +38,9 @@ const EcosystemLogo = ({ org, theme, className = '', size = 'h-12 w-12' }) => {
 
   return (
     <span
-      className={`flex ${size} shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 ${
+      className={`flex ${size} shrink-0 items-center justify-center overflow-hidden  border-2 border-slate-900 ${
         org.logoOnDark ? 'bg-slate-900' : 'bg-white'
-      } dark:border-slate-700 ${org.logoOnDark ? 'dark:bg-slate-900' : 'dark:bg-slate-800'} ${className}`}
+      } dark:border-slate-300 ${org.logoOnDark ? 'dark:bg-slate-900' : 'dark:bg-slate-800'} ${className}`}
     >
       {showImage ? (
         <img

@@ -11,7 +11,7 @@ import {
   ExternalLink,
   Hash,
 } from 'lucide-react';
-import ThemeToggle from './ThemeToggle';
+import Page from './Page';
 import { fadeRise } from '../lib/motion';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
@@ -26,11 +26,11 @@ const REASONS = {
 };
 
 const Row = ({ label, children }) => (
-  <div className="flex items-baseline justify-between gap-4 border-b border-slate-100 py-2.5 last:border-0 dark:border-slate-800">
-    <span className="flex-shrink-0 text-xs font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">
+  <div className="flex items-baseline justify-between gap-4 border-b-2 border-slate-900 py-2.5 last:border-0 dark:border-slate-500">
+    <span className="flex-shrink-0 font-semibold">
       {label}
     </span>
-    <span className="min-w-0 text-right text-sm font-medium text-slate-900 dark:text-white">{children}</span>
+    <span className="min-w-0 text-right">{children}</span>
   </div>
 );
 
@@ -104,35 +104,21 @@ const BenefitVerify = () => {
   const valid = result?.valid;
 
   return (
-    <div className="min-h-screen bg-slate-50 px-4 py-16 transition-colors duration-300 dark:bg-slate-950">
-      <div className="absolute right-6 top-6">
-        <ThemeToggle className="shadow-sm" />
-      </div>
-
-      <div className="mx-auto max-w-lg">
-        {/* Header */}
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-5 flex h-5 w-8 overflow-hidden rounded-sm ring-1 ring-inset ring-slate-900/10 dark:ring-white/10">
-            <span className="w-1/3 bg-itc-green" />
-            <span className="w-1/3 bg-white" />
-            <span className="w-1/3 bg-itc-red" />
-          </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-            Verify a member benefit code
-          </h1>
-          <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-slate-500 dark:text-slate-400">
-            For partner teams. Enter the code an Italian Tech Club member gave you to confirm their
-            membership and the discount they are entitled to.
-          </p>
-        </div>
-
+    <Page
+      compact
+      tone="yellow"
+      title="Verify a member benefit code"
+      lead="For partner teams. Enter the code an Italian Tech Club member gave you to confirm their membership and the discount they are entitled to."
+      footer={false}
+    >
+      <div className="max-w-2xl">
         {/* Code form */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             verify(code);
           }}
-          className="flex gap-2"
+          className="flex flex-col gap-3 sm:flex-row"
         >
           <input
             value={code}
@@ -140,12 +126,12 @@ const BenefitVerify = () => {
             placeholder="ITC-TIH-XXXX-XXXX"
             autoFocus
             spellCheck={false}
-            className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-4 py-3 font-serial text-sm uppercase tracking-wider text-slate-900 outline-none placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-400 focus:border-itc-green focus:ring-2 focus:ring-itc-green/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            className="field min-w-0 flex-1 font-serial uppercase tracking-wider placeholder:normal-case placeholder:tracking-normal"
           />
           <button
             type="submit"
             disabled={loading || !code.trim()}
-            className="flex flex-shrink-0 items-center gap-2 rounded-xl bg-slate-900 px-5 py-3 font-medium text-white transition-colors hover:bg-itc-green disabled:opacity-60 dark:bg-white dark:text-slate-900 dark:hover:bg-itc-green dark:hover:text-white"
+            className="btn-ink flex-shrink-0"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
             Check
@@ -153,7 +139,7 @@ const BenefitVerify = () => {
         </form>
 
         {error && (
-          <p className="mt-4 flex items-center gap-2 text-sm text-red-500">
+          <p className="mt-4 flex items-center gap-2 text-sm font-semibold text-itc-red dark:text-red-400">
             <AlertCircle className="h-4 w-4 flex-shrink-0" /> {error}
           </p>
         )}
@@ -164,11 +150,11 @@ const BenefitVerify = () => {
             variants={fadeRise}
             initial="hidden"
             animate="show"
-            className="mt-6 overflow-hidden rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+            className="slab mt-8"
           >
             <div
               className={`flex items-center gap-3 p-5 text-white ${
-                valid ? 'bg-itc-green' : 'bg-slate-500 dark:bg-slate-700'
+                valid ? 'bg-itc-basil' : 'bg-itc-red'
               }`}
             >
               {valid ? <ShieldCheck className="h-7 w-7 flex-shrink-0" /> : <ShieldX className="h-7 w-7 flex-shrink-0" />}
@@ -176,7 +162,7 @@ const BenefitVerify = () => {
                 <p className="font-bold leading-tight">
                   {valid ? 'Valid — active ITC member' : 'Not usable'}
                 </p>
-                <p className="mt-0.5 text-sm text-white/80">
+                <p className="mt-0.5 text-sm ">
                   {valid
                     ? `${result.benefit.discount} · ${result.benefit.title}`
                     : REASONS[result.reason] || 'This code is not currently valid.'}
@@ -190,14 +176,14 @@ const BenefitVerify = () => {
                 {result.member.memberNumber != null && (
                   <Row label="Member no.">
                     <span className="inline-flex items-center gap-1 font-serial">
-                      <Hash className="h-3.5 w-3.5 text-slate-400" />
+                      <Hash className="h-3.5 w-3.5 text-slate-600 dark:text-slate-300" />
                       {result.member.memberNumber}
                     </span>
                   </Row>
                 )}
                 {result.member.memberSince && <Row label="Member since">{result.member.memberSince}</Row>}
                 <Row label="Email on file">
-                  <span className="font-serial text-xs">{result.member.maskedEmail}</span>
+                  <span className="font-serial text-sm">{result.member.maskedEmail}</span>
                 </Row>
                 <Row label="Benefit">
                   {result.benefit.title} · {result.benefit.oneTime ? 'one-time' : 'reusable'}
@@ -211,7 +197,7 @@ const BenefitVerify = () => {
                     href={result.member.cardUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-itc-green hover:underline"
+                    className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-itc-basil dark:text-emerald-400 hover:underline"
                   >
                     Open member card <ExternalLink className="h-3.5 w-3.5" />
                   </a>
@@ -221,14 +207,14 @@ const BenefitVerify = () => {
 
             {/* One-time codes get burned here, so the same discount can't be reused */}
             {result.canMarkRedeemed && (
-              <div className="border-t border-slate-100 bg-slate-50 p-5 dark:border-slate-800 dark:bg-slate-800/50">
+              <div className="border-t-2 border-slate-900 bg-white p-5 dark:border-slate-500 dark:bg-slate-800/50">
                 {redeemed ? (
-                  <p className="flex items-center gap-2 text-sm font-medium text-itc-green">
+                  <p className="flex items-center gap-2 text-sm font-medium text-itc-basil dark:text-emerald-400">
                     <Check className="h-4 w-4 flex-shrink-0" /> {redeemed}
                   </p>
                 ) : (
                   <>
-                    <p className="mb-3 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    <p className="mb-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                       Applied the discount? Mark the code as used so it can't be redeemed twice.
                     </p>
                     {!partnerKey && (
@@ -237,7 +223,7 @@ const BenefitVerify = () => {
                         onChange={(e) => setTypedKey(e.target.value)}
                         type="password"
                         placeholder="Partner key"
-                        className="mb-3 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-itc-green focus:ring-2 focus:ring-itc-green/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                        className="field mb-3"
                       />
                     )}
                     <input
@@ -245,12 +231,12 @@ const BenefitVerify = () => {
                       onChange={(e) => setNote(e.target.value)}
                       maxLength={200}
                       placeholder="Optional note (order ref, who applied it)"
-                      className="mb-3 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-400 focus:border-itc-green focus:ring-2 focus:ring-itc-green/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+                      className="field mb-3"
                     />
                     <button
                       onClick={markRedeemed}
                       disabled={redeeming || (!partnerKey && !typedKey.trim())}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-slate-900 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-itc-green disabled:opacity-60 dark:bg-white dark:text-slate-900 dark:hover:bg-itc-green dark:hover:text-white"
+                      className="btn-ink w-full"
                     >
                       {redeeming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                       Mark as redeemed
@@ -262,7 +248,7 @@ const BenefitVerify = () => {
 
             {/* One-time, valid, but nobody handed this partner a key */}
             {valid && result.benefit.oneTime && !result.redeemConfigured && (
-              <p className="border-t border-slate-100 p-5 text-xs leading-relaxed text-slate-400 dark:border-slate-800 dark:text-slate-500">
+              <p className="border-t-2 border-slate-900 p-5 text-sm leading-relaxed text-slate-600 dark:border-slate-500 dark:text-slate-400">
                 Marking codes as used isn't set up yet. Email ciao@italiantechclubnyc.com once the
                 discount is applied and we'll close it out.
               </p>
@@ -270,14 +256,14 @@ const BenefitVerify = () => {
           </motion.div>
         )}
 
-        <p className="mt-8 text-center text-xs leading-relaxed text-slate-400 dark:text-slate-500">
+        <p className="mt-10 leading-relaxed text-slate-600 dark:text-slate-400">
           Questions about a code?{' '}
-          <a href="mailto:ciao@italiantechclubnyc.com" className="font-medium text-itc-green hover:underline">
+          <a href="mailto:ciao@italiantechclubnyc.com" className="font-medium text-itc-basil dark:text-emerald-400 hover:underline">
             ciao@italiantechclubnyc.com
           </a>
         </p>
       </div>
-    </div>
+    </Page>
   );
 };
 

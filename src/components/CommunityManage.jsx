@@ -2,27 +2,10 @@ import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Mail,
-  Upload,
-  ArrowRight,
-  Check,
-  AlertCircle,
-  Loader2,
-  Trash2,
-  Save,
-  AtSign,
-  Clock,
-  UserPlus,
-  Eye,
-  Hash,
-  Copy,
-  Sparkles,
-  Handshake,
-  ArrowLeft,
-  CreditCard,
+  Upload, Check, AlertCircle, Loader2, Trash2, Save, Clock, Copy, Handshake, CreditCard,
 } from 'lucide-react';
 import ImageCropper from './ImageCropper';
-import ThemeToggle from './ThemeToggle';
+import Page from './Page';
 import { setMemberSession, clearMemberSession, getCommunitySession, memberAuthHeaders } from '../lib/memberSession';
 import { ROLE_OPTIONS, LOOKING_FOR_OPTIONS } from '../lib/communityOptions';
 import { cardImageKey } from '../lib/cardArt';
@@ -32,11 +15,9 @@ const PROFILE_PIC_SIZE = 800;
 const MAX_FILE_SIZE_MB = 5;
 const API_URL = import.meta.env.VITE_API_URL || '';
 
-const inputClasses = (hasError) => `w-full px-4 py-3 rounded-xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 ${
-  hasError ? 'border-red-300 bg-red-50 dark:bg-red-900/20' : 'border-slate-200 dark:border-slate-700'
-} focus:border-itc-green focus:ring-2 focus:ring-itc-green/20 outline-none transition-all`;
+const inputClasses = (hasError) => `field ${hasError ? 'field-wrong' : ''}`;
 
-const cardClasses = 'w-full max-w-md mx-auto p-8 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl';
+const cardClasses = 'w-full';
 
 // Multi-select pill picker for roles / looking-for
 const TogglePills = ({ options, selected = [], onToggle }) => (
@@ -48,11 +29,7 @@ const TogglePills = ({ options, selected = [], onToggle }) => (
           key={option.value}
           type="button"
           onClick={() => onToggle(option.value)}
-          className={`px-3.5 py-2 rounded-full text-sm font-medium border transition-colors ${
-            active
-              ? 'bg-itc-green text-white border-itc-green'
-              : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-itc-green hover:text-itc-green'
-          }`}
+          className={`pick ${active ? 'pick-on' : ''}`}
         >
           {option.label}
         </button>
@@ -66,17 +43,13 @@ const ManageEntry = () => {
   const [mode, setMode] = useState('link'); // 'link' | 'claim'
 
   return (
-    <div className="w-full max-w-md mx-auto">
-      <div className="flex gap-1 p-1 rounded-full bg-slate-100 dark:bg-slate-900 w-full mb-6">
+    <div className="mx-auto w-full max-w-xl">
+      <div className="mb-10 flex flex-wrap gap-2">
         {[['link', 'I have my email'], ['claim', 'Lost access']].map(([key, label]) => (
           <button
             key={key}
             onClick={() => setMode(key)}
-            className={`flex-1 px-4 py-2 rounded-full text-sm font-bold transition-colors ${
-              mode === key
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-            }`}
+            className={`pick ${mode === key ? 'pick-on' : ''}`}
           >
             {label}
           </button>
@@ -116,19 +89,16 @@ const RequestLink = () => {
 
   return (
     <motion.form initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} onSubmit={handleSubmit} className={cardClasses}>
-      <div className="w-12 h-12 rounded-full bg-itc-green/10 flex items-center justify-center mx-auto mb-6">
-        <Mail className="w-5 h-5 text-itc-green" />
-      </div>
-      <h1 className="text-xl font-bold text-slate-900 dark:text-white text-center mb-1">Member Sign In</h1>
+      <h1 className="type-poster text-6xl md:text-7xl">Member sign in</h1>
 
       {sent ? (
-        <p className="text-sm text-slate-500 dark:text-slate-400 text-center mt-4">
+        <p className="mt-5 mb-6 text-lg leading-relaxed">
           If a profile with <span className="font-medium text-slate-700 dark:text-slate-300">{email}</span> exists,
           a sign-in link is on its way. Check your inbox — the link expires in 60 minutes.
         </p>
       ) : (
         <>
-          <p className="text-sm text-slate-500 dark:text-slate-400 text-center mb-6">
+          <p className="mt-5 mb-6 text-lg leading-relaxed">
             Enter the email you registered with — we'll send you a sign-in link. No password needed.
           </p>
           <input
@@ -140,21 +110,21 @@ const RequestLink = () => {
             className={inputClasses(false)}
           />
           {error && (
-            <p className="flex items-center gap-2 text-sm text-red-500 mt-3">
+            <p className="flex items-center gap-2 text-sm font-semibold text-itc-red dark:text-red-400 mt-3">
               <AlertCircle className="w-4 h-4 flex-shrink-0" /> {error}
             </p>
           )}
           <button
             type="submit"
             disabled={loading || !email}
-            className="w-full mt-6 px-6 py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            className="btn-ink w-full mt-6"
           >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Email Me a Sign-In Link'}
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Email me a sign-in link'}
           </button>
-          <p className="text-xs text-slate-400 text-center mt-4">
+          <p className="mt-4 text-sm">
             By signing in you agree to our{' '}
-            <Link to="/terms" className="text-itc-green hover:underline">Terms</Link> and{' '}
-            <Link to="/privacy" className="text-itc-green hover:underline">Privacy Policy</Link>.
+            <Link to="/terms" className="text-itc-basil dark:text-emerald-400 hover:underline">Terms</Link> and{' '}
+            <Link to="/privacy" className="text-itc-basil dark:text-emerald-400 hover:underline">Privacy Policy</Link>.
           </p>
         </>
       )}
@@ -204,10 +174,10 @@ const ClaimRequestForm = () => {
     return (
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className={`${cardClasses} text-center`}>
         <div className="w-16 h-16 bg-itc-green/10 dark:bg-itc-green/20 rounded-full flex items-center justify-center mx-auto mb-6">
-          <Check className="w-8 h-8 text-itc-green" />
+          <Check className="w-8 h-8 text-itc-basil dark:text-emerald-400" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Request received</h2>
-        <p className="text-slate-600 dark:text-slate-400 text-sm">
+        <h2 className="panel-title mb-2">Request received</h2>
+        <p className="text-slate-700 dark:text-slate-300 text-sm">
           An admin will review your request. Once approved, you'll get an email at{' '}
           <span className="font-medium text-slate-700 dark:text-slate-300">{form.newEmail}</span> to sign in.
         </p>
@@ -217,11 +187,8 @@ const ClaimRequestForm = () => {
 
   return (
     <motion.form initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} onSubmit={handleSubmit} className={cardClasses}>
-      <div className="w-12 h-12 rounded-full bg-itc-green/10 flex items-center justify-center mx-auto mb-6">
-        <UserPlus className="w-5 h-5 text-itc-green" />
-      </div>
-      <h1 className="text-xl font-bold text-slate-900 dark:text-white text-center mb-1">Claim With a New Email</h1>
-      <p className="text-sm text-slate-500 dark:text-slate-400 text-center mb-6">
+      <h1 className="type-poster text-6xl md:text-7xl">Claim with a new email</h1>
+      <p className="mt-5 mb-6 text-lg leading-relaxed">
         No longer have access to the email on file? Request to take ownership with a new one — an admin will approve it.
       </p>
 
@@ -237,21 +204,21 @@ const ClaimRequestForm = () => {
           type="checkbox"
           checked={form.agreedToTerms}
           onChange={(e) => setForm((f) => ({ ...f, agreedToTerms: e.target.checked }))}
-          className="mt-0.5 w-5 h-5 flex-shrink-0 rounded border-slate-300 dark:border-slate-600 text-itc-green focus:ring-itc-green/30 accent-itc-green"
+          className="mt-0.5 w-5 h-5 flex-shrink-0 rounded border-slate-900 dark:border-slate-500 text-itc-basil dark:text-emerald-400 focus:ring-itc-green/30 accent-itc-green"
         />
-        <span className="text-sm text-slate-600 dark:text-slate-400">
+        <span className="text-sm text-slate-700 dark:text-slate-300">
           I am 13 or older and agree to the{' '}
-          <Link to="/terms" target="_blank" className="text-itc-green font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+          <Link to="/terms" target="_blank" className="text-itc-basil dark:text-emerald-400 font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
             Terms of Service
           </Link>{' '}and{' '}
-          <Link to="/privacy" target="_blank" className="text-itc-green font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+          <Link to="/privacy" target="_blank" className="text-itc-basil dark:text-emerald-400 font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
             Privacy Policy
           </Link>.
         </span>
       </label>
 
       {error && (
-        <p className="flex items-center gap-2 text-sm text-red-500 mt-3">
+        <p className="flex items-center gap-2 text-sm font-semibold text-itc-red dark:text-red-400 mt-3">
           <AlertCircle className="w-4 h-4 flex-shrink-0" /> {error}
         </p>
       )}
@@ -259,9 +226,9 @@ const ClaimRequestForm = () => {
       <button
         type="submit"
         disabled={loading}
-        className="w-full mt-6 px-6 py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+        className="btn-ink w-full mt-6"
       >
-        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Submit Request'}
+        {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Send the request'}
       </button>
     </motion.form>
   );
@@ -295,7 +262,7 @@ const ConfirmEmailChange = ({ emailToken }) => {
 
   if (state === 'loading') {
     return (
-      <div className="flex items-center justify-center gap-3 text-slate-500 dark:text-slate-400 py-20">
+      <div className="flex items-center justify-center gap-3 text-slate-600 dark:text-slate-300 py-20">
         <Loader2 className="w-5 h-5 animate-spin" /> Confirming your new email...
       </div>
     );
@@ -304,21 +271,21 @@ const ConfirmEmailChange = ({ emailToken }) => {
   return (
     <div className={`${cardClasses} text-center`}>
       <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6 ${state === 'ok' ? 'bg-itc-green/10 dark:bg-itc-green/20' : 'bg-red-100 dark:bg-red-900/20'}`}>
-        {state === 'ok' ? <Check className="w-8 h-8 text-itc-green" /> : <AlertCircle className="w-8 h-8 text-red-500" />}
+        {state === 'ok' ? <Check className="w-8 h-8 text-itc-basil dark:text-emerald-400" /> : <AlertCircle className="w-8 h-8 text-red-500" />}
       </div>
-      <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
+      <h2 className="panel-title mb-2">
         {state === 'ok' ? 'Email updated!' : 'Link invalid'}
       </h2>
-      <p className="text-slate-600 dark:text-slate-400 mb-6 text-sm">
+      <p className="text-slate-700 dark:text-slate-300 mb-6 text-sm">
         {state === 'ok'
           ? <>Your profile now uses <span className="font-medium text-slate-700 dark:text-slate-300">{email}</span> as its primary email.</>
           : message}
       </p>
       <a
         href="/community/manage"
-        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors"
+        className="btn-ink"
       >
-        Manage My Profile
+        Manage my profile
       </a>
     </div>
   );
@@ -359,14 +326,14 @@ const ChangeEmailSection = ({ token, currentEmail }) => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-slate-800">
+    <div className="panel">
       <button type="button" onClick={() => setOpen((o) => !o)} className="w-full flex items-center justify-between text-left">
-        <span className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-white">
-          <AtSign className="w-5 h-5 text-itc-green" /> Primary Email
+        <span className="flex items-center gap-2 panel-title">
+          Primary email
         </span>
-        <span className="text-sm text-slate-400">{open ? 'Cancel' : 'Change'}</span>
+        <span className="text-sm text-slate-600 dark:text-slate-300">{open ? 'Cancel' : 'Change'}</span>
       </button>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">
+      <p className="text-sm text-slate-600 dark:text-slate-300 mt-2">
         Currently <span className="font-medium text-slate-700 dark:text-slate-300">{currentEmail}</span> — never shown publicly.
       </p>
 
@@ -379,16 +346,16 @@ const ChangeEmailSection = ({ token, currentEmail }) => {
             placeholder="new-email@example.com"
             className={inputClasses(false)}
           />
-          <p className="text-xs text-slate-400">We'll send a confirmation link to the new address. It becomes your primary email only after you click it.</p>
-          {error && <p className="flex items-center gap-2 text-sm text-red-500"><AlertCircle className="w-4 h-4 flex-shrink-0" /> {error}</p>}
-          {message && <p className="flex items-center gap-2 text-sm text-itc-green"><Check className="w-4 h-4 flex-shrink-0" /> {message}</p>}
+          <p className="text-sm text-slate-600 dark:text-slate-300">We'll send a confirmation link to the new address. It becomes your primary email only after you click it.</p>
+          {error && <p className="flex items-center gap-2 text-sm font-semibold text-itc-red dark:text-red-400"><AlertCircle className="w-4 h-4 flex-shrink-0" /> {error}</p>}
+          {message && <p className="flex items-center gap-2 text-sm text-itc-basil dark:text-emerald-400"><Check className="w-4 h-4 flex-shrink-0" /> {message}</p>}
           <button
             type="button"
             onClick={submit}
             disabled={loading || !newEmail}
-            className="px-5 py-2.5 rounded-full text-sm font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors disabled:opacity-50 flex items-center gap-2"
+            className="btn-ink btn-small"
           >
-            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Send Confirmation'}
+            {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Send the confirmation'}
           </button>
         </div>
       )}
@@ -412,11 +379,11 @@ const InviteCard = ({ inviteCode }) => {
   };
 
   return (
-    <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-slate-800">
-      <h2 className="text-base font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
-        <UserPlus className="w-5 h-5 text-itc-green" /> Invite Someone
+    <div className="panel">
+      <h2 className="panel-title mb-2 flex items-center gap-2">
+        Invite someone
       </h2>
-      <p className="text-sm text-slate-500 dark:text-slate-400 mb-4">
+      <p className="text-sm text-slate-600 dark:text-slate-300 mb-4">
         Know an Italian in tech who belongs here? Share your personal link — applications through it carry your name.
       </p>
       <div className="flex gap-2">
@@ -425,12 +392,12 @@ const InviteCard = ({ inviteCode }) => {
           readOnly
           value={inviteUrl}
           onFocus={(e) => e.target.select()}
-          className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-sm outline-none"
+          className="field flex-1"
         />
         <button
           type="button"
           onClick={copy}
-          className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-bold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors flex items-center gap-2 flex-shrink-0"
+          className="btn-ink btn-small flex-shrink-0"
         >
           {copied ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
           {copied ? 'Copied' : 'Copy'}
@@ -459,10 +426,10 @@ const MemberCardSection = ({ profile }) => {
   };
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-slate-100 dark:border-slate-800 bg-card-ink shadow-sm">
+    <div className="overflow-hidden border-2 border-slate-900 dark:border-slate-500 bg-card-ink">
       <div className="px-6 pt-6 sm:px-8 sm:pt-8">
         <h2 className="mb-2 flex items-center gap-2 text-base font-bold text-white">
-          <CreditCard className="h-5 w-5 text-itc-green" /> Your member card
+          <CreditCard className="h-5 w-5 text-itc-basil dark:text-emerald-400" /> Your member card
         </h2>
         <p className="text-sm text-card-smoke">
           Live at <span className="font-serial text-card-mute">/m/{profile.cardSlug}</span> — your name, photo,
@@ -650,7 +617,7 @@ const EditProfile = ({ token }) => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-3 text-slate-500 dark:text-slate-400 py-20">
+      <div className="flex items-center justify-center gap-3 text-slate-600 dark:text-slate-300 py-20">
         <Loader2 className="w-5 h-5 animate-spin" /> {token ? 'Signing you in...' : 'Loading your profile...'}
       </div>
     );
@@ -660,12 +627,12 @@ const EditProfile = ({ token }) => {
     return (
       <div className={`${cardClasses} text-center`}>
         <AlertCircle className="w-10 h-10 text-red-500 mx-auto mb-4" />
-        <p className="text-slate-600 dark:text-slate-400 mb-6">{loadError}</p>
+        <p className="text-slate-700 dark:text-slate-300 mb-6">{loadError}</p>
         <a
           href="/community/manage"
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors"
+          className="btn-ink"
         >
-          Request a New Link
+          Request a new link
         </a>
       </div>
     );
@@ -675,12 +642,12 @@ const EditProfile = ({ token }) => {
     return (
       <div className={`${cardClasses} text-center`}>
         <div className="w-16 h-16 bg-itc-green/10 dark:bg-itc-green/20 rounded-full flex items-center justify-center mx-auto mb-6">
-          <Check className="w-8 h-8 text-itc-green" />
+          <Check className="w-8 h-8 text-itc-basil dark:text-emerald-400" />
         </div>
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2">
+        <h2 className="panel-title mb-2">
           {done === 'saved' ? 'Profile updated!' : 'Profile deleted'}
         </h2>
-        <p className="text-slate-600 dark:text-slate-400 mb-6">
+        <p className="text-slate-700 dark:text-slate-300 mb-6">
           {done === 'saved'
             ? (profile.status === 'pending'
                 ? 'Saved! Your profile will go live once our team approves it.'
@@ -689,16 +656,16 @@ const EditProfile = ({ token }) => {
         </p>
         <Link
           to="/community"
-          className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors"
+          className="btn-ink"
         >
-          Back to Community <ArrowRight className="w-4 h-4" />
+          Back to the community
         </Link>
       </div>
     );
   }
 
   return (
-    <motion.form initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} onSubmit={handleSave} className="w-full max-w-2xl mx-auto space-y-6">
+    <motion.form initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} onSubmit={handleSave} className="mx-auto w-full max-w-3xl space-y-14">
       {showCropper && selectedFile && (
         <ImageCropper
           imageFile={selectedFile}
@@ -717,7 +684,7 @@ const EditProfile = ({ token }) => {
       )}
 
       {profile.status === 'pending' && (
-        <div className="flex items-start gap-2 p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-sm">
+        <div className="flex items-start gap-2 p-4 bg-amber-50 dark:bg-amber-900/20 border-2 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-sm">
           <Clock className="w-5 h-5 flex-shrink-0 mt-0.5" />
           <span>Your profile is awaiting admin approval. You can edit it now — it goes live once approved.</span>
         </div>
@@ -725,119 +692,111 @@ const EditProfile = ({ token }) => {
 
       {/* Member stats — private, only the owner ever sees these */}
       {profile.status === 'approved' && (
-        <div className="grid grid-cols-3 gap-3">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 dark:border-slate-800 text-center">
-              <Hash className="w-4 h-4 text-itc-green mx-auto mb-1" />
-              <p className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-white">
-                {profile.memberNumber != null ? `#${String(profile.memberNumber).padStart(3, '0')}` : '—'}
-              </p>
-              <p className="text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider">Member</p>
+        <dl className="grid grid-cols-3 gap-5">
+          {[
+            ['Member', profile.memberNumber != null ? `#${String(profile.memberNumber).padStart(3, '0')}` : 'None yet'],
+            ['Views this week', stats?.viewsLast7Days ?? 0],
+            ['Views so far', stats?.totalViews ?? 0],
+          ].map(([label, value]) => (
+            <div key={label} className="flex flex-col-reverse justify-end border-t-[3px] border-slate-900 pt-3 dark:border-slate-300">
+              <dt className="font-semibold">{label}</dt>
+              <dd className="type-poster text-4xl md:text-6xl">{value}</dd>
             </div>
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 dark:border-slate-800 text-center">
-              <Eye className="w-4 h-4 text-itc-green mx-auto mb-1" />
-              <p className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-white">{stats?.viewsLast7Days ?? 0}</p>
-              <p className="text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider">Profile views · 7d</p>
-            </div>
-            <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-100 dark:border-slate-800 text-center">
-              <Eye className="w-4 h-4 text-slate-400 mx-auto mb-1" />
-              <p className="text-lg sm:text-2xl font-bold text-slate-900 dark:text-white">{stats?.totalViews ?? 0}</p>
-              <p className="text-[10px] sm:text-xs text-slate-400 uppercase tracking-wider">Profile views · all</p>
-            </div>
-        </div>
+          ))}
+        </dl>
       )}
 
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-slate-800">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6">Your Profile</h2>
+      <div className="panel">
+        <h2 className="type-poster mb-8 text-6xl md:text-7xl">Your profile</h2>
 
         <div className="flex items-center gap-6 mb-6">
           {profile.profilePic ? (
-            <img src={profile.profilePic} alt="Profile" className="w-24 h-24 object-cover rounded-2xl border-4 border-itc-green/20" />
+            <img src={profile.profilePic} alt="Profile" className="w-24 h-24 object-cover" />
           ) : (
-            <div className="w-24 h-24 rounded-2xl border-4 border-itc-green/20 bg-gradient-to-br from-itc-green to-emerald-700 flex items-center justify-center">
+            <div className="w-24 h-24 bg-itc-basil flex items-center justify-center">
               <span className="text-2xl font-bold text-white">
                 {`${profile.firstName?.[0] || ''}${profile.lastName?.[0] || ''}`.toUpperCase()}
               </span>
             </div>
           )}
           <div>
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer transition-colors">
+            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer transition-colors">
               <Upload className="w-4 h-4" /> {profile.profilePic ? 'Change photo' : 'Add photo'}
               <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
             </label>
-            {picError && <p className="text-sm text-red-500 mt-2">{picError}</p>}
+            {picError && <p className="text-sm font-semibold text-itc-red dark:text-red-400 mt-2">{picError}</p>}
           </div>
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4 mb-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">First Name *</label>
+            <label className="mb-2 block font-semibold">First name *</label>
             <input type="text" required value={profile.firstName} onChange={set('firstName')} className={inputClasses(false)} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Last Name *</label>
+            <label className="mb-2 block font-semibold">Last name *</label>
             <input type="text" required value={profile.lastName} onChange={set('lastName')} className={inputClasses(false)} />
           </div>
         </div>
 
         <div className="mb-4">
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">LinkedIn Profile</label>
+          <label className="mb-2 block font-semibold">LinkedIn profile</label>
           <input type="text" value={profile.linkedIn || ''} onChange={set('linkedIn')} placeholder="linkedin.com/in/yourprofile" className={inputClasses(false)} />
         </div>
 
         <div className="grid sm:grid-cols-2 gap-4 mb-4">
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Profession *</label>
+            <label className="mb-2 block font-semibold">Profession *</label>
             <input type="text" required value={profile.profession} onChange={set('profession')} className={inputClasses(false)} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Company</label>
+            <label className="mb-2 block font-semibold">Company</label>
             <input type="text" value={profile.company} onChange={set('company')} className={inputClasses(false)} />
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Bio</label>
+          <label className="mb-2 block font-semibold">Bio</label>
           <textarea value={profile.bio} onChange={set('bio')} rows={4} maxLength={500} className={`${inputClasses(false)} resize-none`} />
-          <p className="text-xs text-slate-400 text-right mt-1">{(profile.bio || '').length}/500</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300 text-right mt-1">{(profile.bio || '').length}/500</p>
         </div>
       </div>
 
       {/* Community signals: roles, looking-for, connect availability */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-slate-800">
-        <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
-          <Sparkles className="w-5 h-5 text-itc-green" />
-          Community Signals
+      <div className="panel">
+        <h2 className="panel-title mb-2">
+          How members find you
         </h2>
-        <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+        <p className="text-sm text-slate-600 dark:text-slate-300 mb-6">
           Help other members find you — these power the directory badges and filters.
         </p>
 
         <div className="mb-6">
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">I am a...</label>
+          <label className="mb-3 block font-semibold">I am a...</label>
           <TogglePills options={ROLE_OPTIONS} selected={profile.roles || []} onToggle={toggleIn('roles')} />
         </div>
 
         <div className="mb-6">
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">I'm looking for...</label>
+          <label className="mb-3 block font-semibold">I'm looking for...</label>
           <TogglePills options={LOOKING_FOR_OPTIONS} selected={profile.lookingFor || []} onToggle={toggleIn('lookingFor')} />
         </div>
 
-        <div className="flex items-start justify-between gap-4 pt-4 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex items-start justify-between gap-4 pt-4 border-t-2 border-slate-900 dark:border-slate-500">
           <div>
             <p className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
-              <Handshake className="w-4 h-4 text-itc-green" /> Open to connect
+              <Handshake className="w-4 h-4 text-itc-basil dark:text-emerald-400" /> Open to connect
             </p>
-            <p className="text-xs text-slate-400 mt-1">
+            <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
               Members can request an intro. You approve by email before anyone gets your contact.
             </p>
           </div>
           <button
             type="button"
             onClick={() => setProfile((prev) => ({ ...prev, openToConnect: prev.openToConnect === false }))}
-            className={`relative w-12 h-7 rounded-full transition-colors flex-shrink-0 ${profile.openToConnect !== false ? 'bg-itc-green' : 'bg-slate-300 dark:bg-slate-700'}`}
+            className={`relative w-12 h-7 rounded-full transition-colors flex-shrink-0 ${profile.openToConnect !== false ? 'bg-itc-basil' : 'bg-slate-300 dark:bg-slate-700'}`}
             aria-label="Toggle open to connect"
           >
-            <span className={`absolute top-1 w-5 h-5 rounded-full bg-white shadow transition-all ${profile.openToConnect !== false ? 'left-6' : 'left-1'}`} />
+            <span className={`absolute top-1 w-5 h-5 rounded-full bg-white transition-colors ${profile.openToConnect !== false ? 'left-6' : 'left-1'}`} />
           </button>
         </div>
       </div>
@@ -849,7 +808,7 @@ const EditProfile = ({ token }) => {
       <ChangeEmailSection token={token} currentEmail={profile.email} />
 
       {saveError && (
-        <div className="p-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm flex items-start gap-2">
+        <div className="p-4 bg-red-50 dark:bg-red-900/20 border-2 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm flex items-start gap-2">
           <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
           <span>{saveError}</span>
         </div>
@@ -859,20 +818,20 @@ const EditProfile = ({ token }) => {
         <button
           type="submit"
           disabled={saving || deleting}
-          className="flex-1 py-4 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-all flex items-center justify-center gap-2 shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
+          className="btn-ink flex-1"
         >
           {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-          Save Changes
+          Save changes
         </button>
         {!profile.isFounder && (
           <button
             type="button"
             onClick={handleDelete}
             disabled={saving || deleting}
-            className="py-4 px-6 rounded-2xl border-2 border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 font-bold hover:bg-red-50 dark:hover:bg-red-900/20 transition-all flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+            className="btn-line text-itc-red"
           >
             {deleting ? <Loader2 className="w-5 h-5 animate-spin" /> : <Trash2 className="w-5 h-5" />}
-            Delete Profile
+            Delete my profile
           </button>
         )}
       </div>
@@ -893,24 +852,8 @@ const CommunityManage = () => {
   }, [token, emailToken]);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 relative overflow-hidden transition-colors duration-300">
-      <div className="absolute top-6 left-6 right-6 flex justify-between items-center z-20">
-        <Link
-          to="/community"
-          title="Back to the community"
-          className="p-3 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-itc-green dark:hover:text-itc-green transition-all shadow-sm hover:shadow-md"
-        >
-          <ArrowLeft className="w-5 h-5" />
-        </Link>
-        <ThemeToggle className="shadow-sm hover:shadow-md" />
-      </div>
-
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        <div className="absolute -top-40 -left-40 w-[40rem] h-[40rem] bg-itc-green/8 dark:bg-itc-green/10 rounded-full blur-3xl" />
-        <div className="absolute top-1/3 -right-40 w-[40rem] h-[40rem] bg-itc-red/8 dark:bg-itc-red/10 rounded-full blur-3xl" />
-      </div>
-
-      <div className="relative z-10 max-w-4xl mx-auto px-4 pt-28 pb-16 flex flex-col justify-center min-h-screen">
+    <Page back={{ to: '/community', label: 'The community' }} footer={false}>
+      <div className="flex flex-col">
         {emailToken
           ? <ConfirmEmailChange emailToken={emailToken} />
           : token
@@ -919,7 +862,7 @@ const CommunityManage = () => {
               ? <EditProfile token={null} />
               : <ManageEntry />}
       </div>
-    </div>
+    </Page>
   );
 };
 

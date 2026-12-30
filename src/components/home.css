@@ -1,0 +1,203 @@
+/* Homepage only. Custom CSS where the layout is the idea (the table, the receipt) or where
+   Tailwind 3 has no utility for it (font width, scroll-driven animation). */
+
+.type-poster {
+  font-family: 'Archivo', 'Arial Narrow', sans-serif;
+  font-stretch: 62%;
+  font-weight: 850;
+  line-height: 0.84;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+.btn-ink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.75rem 1.5rem;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #fff;
+  font-weight: 650;
+  transition: background-color 0.25s;
+}
+.btn-ink:hover { background: #00803d; }
+
+/* ---- The table ---- */
+
+.dinner {
+  --row: min(11rem, 20svh, 12.2vw);          /* one seat along the table */
+  --floor: 22vw;                              /* from the screen's edge to the table */
+  --u: calc(var(--row) / 160);                /* one unit of the seat drawing */
+  padding: 7rem var(--floor) 4rem;            /* navbar, then a strip of floor above the table's end */
+  background: linear-gradient(90deg, #00803d 50%, #ce2b37 50%);
+  color: #0f172a;
+  /* clip, not hidden: hidden would stop the invitation from sticking */
+  overflow: clip;
+}
+/* The cloth: checked, with a plain white runner to write on */
+.dinner-table {
+  --hem: clamp(0.6rem, 1.3vw, 1.25rem);
+  --check: rgb(206 43 55 / 0.55);
+  position: relative;
+  border-radius: clamp(1rem, 2vw, 2rem);
+  background:
+    linear-gradient(90deg, var(--check) 50%, #0000 0) 0 0 / var(--hem) var(--hem),
+    linear-gradient(var(--check) 50%, #0000 0) 0 0 / var(--hem) var(--hem),
+    #fff;
+  box-shadow: 0 0.4rem 0 #d5dde2, 0 1.4rem 2.2rem rgb(0 0 0 / 0.35);
+}
+.dinner-table::before { content: ''; position: absolute; inset: var(--hem); border-radius: calc(clamp(1rem, 2vw, 2rem) - var(--hem) / 2); background: #fff; }
+
+.table-side { position: absolute; inset-block: 1.5rem; z-index: 1; width: var(--floor); display: flex; flex-direction: column; justify-content: space-around; }
+.table-side-left { right: 100%; }
+.table-side-right { left: 100%; }
+.seat { height: var(--row); }
+.seat-body { position: relative; display: flex; align-items: center; height: 100%; color: #fff; }
+.seat-scene { position: absolute; top: 0; left: calc(100% - 100 * var(--u)); width: calc(230 * var(--u)); height: 100%; }
+.seat-scene > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.seat-dish { position: absolute; left: 53.5%; top: 26%; width: 33.4%; height: 48%; }
+.seat-dish svg { display: block; width: 100%; height: 100%; }
+.table-side-right .seat-scene { left: auto; right: calc(100% - 100 * var(--u)); rotate: 180deg; }
+.seat-label { width: calc(100% - 108 * var(--u)); padding-inline: 1rem 0.5rem; text-align: right; font-weight: 700; font-size: clamp(0.9rem, 1.35vw, 1.3rem); line-height: 1.15; }
+.table-side-right .seat-label { margin-left: auto; padding-inline: 0.5rem 1rem; text-align: left; }
+.seat-label strong { display: block; font-size: 2.4em; }
+.seat-free { display: block; margin-top: 0.3em; font-size: 0.8em; text-decoration: underline; text-underline-offset: 0.2em; }
+
+/* The free chair stands a little way out, and slides in under the pointer */
+.diner-chair-out { transform: translateX(-16px); transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.seat-open:hover .diner-chair-out { transform: translateX(14px); }
+
+.table-middle { position: relative; min-height: calc(var(--row) * 8 + 3rem); padding-inline: calc(130 * var(--u)); }
+.table-invite {
+  position: sticky;
+  top: 5rem;
+  min-height: calc(100svh - 7rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 3svh, 2rem);
+  text-align: center;
+}
+.table-title { font-size: min(14.5vw, 23svh); }
+.table-line { display: block; overflow: hidden; padding-block: 0.03em 0.05em; margin-block: -0.04em; }
+.table-line > span { display: block; animation: rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both 0.2s; }
+.table-line:nth-of-type(3) > span { animation-delay: 0.28s; }
+.table-line:nth-of-type(4) > span { animation-delay: 0.36s; }
+.table-copy { display: flex; flex-direction: column; align-items: center; gap: 1.25rem; animation: appear 0.6s both 0.7s; }
+.table-copy p { max-width: 25rem; font-size: clamp(0.95rem, 1.2vw, 1.15rem); line-height: 1.45; text-wrap: pretty; }
+
+/* On load everyone pulls up their chair. */
+.seat-body { animation: sit-left 0.8s cubic-bezier(0.22, 1, 0.36, 1) both 0.35s; }
+.table-side-right .seat-body { animation-name: sit-right; }
+.seat:nth-child(2n) .seat-body { animation-delay: 0.5s; }
+.seat:nth-child(3n) .seat-body { animation-delay: 0.62s; }
+@keyframes sit-left { from { transform: translateX(-60%); } }
+@keyframes sit-right { from { transform: translateX(60%); } }
+@keyframes rise { from { transform: translateY(105%); } }
+@keyframes appear { from { opacity: 0; } }
+
+@media (max-width: 767px) {
+  .dinner { --floor: 14.5vw; --u: 0.13vw; --row: 7rem; padding-top: 6.25rem; }
+  .seat-scene { top: 50%; height: calc(160 * var(--u)); margin-top: calc(-80 * var(--u)); }
+  .seat-label { display: none; }
+  .seat-open .seat-label { display: block; position: absolute; top: calc(50% + 48 * var(--u)); width: 100%; padding: 0; text-align: center; }
+  .seat-label strong { font-size: 1.35rem; }
+  .seat-free { display: none; }
+  .diner-chair-out { transform: translateX(-4px); }
+  .diner-glass { display: none; }
+  .table-middle { padding-inline: calc(100 * var(--u) + 0.1rem); }
+  .table-title { font-size: min(22vw, 18svh); }
+  .table-copy p { font-size: 0.95rem; }
+  .table-copy .btn-ink { padding-inline: 1rem; white-space: nowrap; font-size: 0.9rem; }
+}
+
+@media (max-width: 374px) {
+  .table-copy { width: 100%; }
+  .table-copy p { font-size: 0.8rem; }
+  .table-copy .btn-ink { padding-inline: 0.6rem; font-size: 0.76rem; }
+}
+
+/* ---- Statement ---- */
+.statement { font-size: clamp(3.2rem, 10.2vw, 9.6rem); text-wrap: pretty; }
+.statement-plate { display: inline-block; width: 0.86em; height: 0.86em; margin-inline: 0.12em 0.04em; vertical-align: -0.12em; }
+
+/* ---- The order and its receipt ---- */
+.order { display: flex; align-items: center; gap: 1.25rem; width: 100%; padding-block: 0.7rem; text-align: left; border-bottom: 3px solid #0f172a; }
+.order-box { flex: none; display: grid; place-items: center; width: clamp(2.25rem, 3.4vw, 3rem); aspect-ratio: 1; border: 3px solid #0f172a; }
+.order-box svg { width: 82%; height: 82%; transform: scale(0); transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1); }
+.order[aria-pressed='true'] .order-box { background: #fff; }
+.order[aria-pressed='true'] .order-box svg { transform: scale(1); }
+.order-label { font-size: clamp(1.9rem, 4.3vw, 3.6rem); line-height: 0.95; opacity: 0.62; transition: opacity 0.25s; }
+.order:hover .order-label, .order[aria-pressed='true'] .order-label { opacity: 1; }
+.printer { position: relative; z-index: 1; height: 3.5rem; border-radius: 1rem; background: #0f172a; display: grid; place-items: center; }
+.printer span { width: 88%; height: 0.4rem; border-radius: 1rem; background: #000; }
+.receipt {
+  width: 84%;
+  margin: -1.6rem auto 0;
+  position: relative;
+  z-index: 2;
+  padding: 1.75rem 1.5rem 2.25rem;
+  background: #fff;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  --tooth: 0.7rem;
+  mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / var(--tooth) 100%;
+}
+.receipt hr { border: 0; border-top: 2px dashed #0f172a; margin-block: 1rem; }
+.barcode { height: 2.75rem; margin-top: 1.5rem; background: repeating-linear-gradient(90deg, #0f172a 0 2px, #0000 2px 5px, #0f172a 5px 9px, #0000 9px 11px, #0f172a 11px 12px, #0000 12px 17px); }
+
+/* ---- Events: the next one is on the tablecloth ---- */
+.gingham {
+  --check: rgb(206 43 55 / 0.5);
+  padding: clamp(1rem, 5vw, 4.5rem);
+  background:
+    linear-gradient(90deg, var(--check) 50%, #0000 0) 0 0 / 4rem 4rem,
+    linear-gradient(var(--check) 50%, #0000 0) 0 0 / 4rem 4rem,
+    #fff;
+}
+
+/* ---- Sponsor: a round of spritz ---- */
+.round { display: flex; justify-content: center; gap: 1.25rem; margin-top: 4.5rem; }
+.round-glass { flex: none; width: clamp(5rem, 9vw, 8.5rem); transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1); }
+.round-glass:nth-child(even) { transform: translateY(1.2rem) rotate(50deg); }
+.round-glass:hover { transform: translateY(-1rem) rotate(25deg); }
+
+/* ---- The saved plate, with the visitor's order on it ---- */
+.saved { --size: clamp(24rem, 41vw, 36rem); position: relative; display: grid; place-items: center; justify-self: center; width: var(--size); min-height: var(--size); }
+.saved-plate, .saved-orbit { position: absolute; top: 50%; left: 50%; width: var(--size); height: var(--size); margin: calc(var(--size) / -2); }
+.saved-dish { position: absolute; left: 50%; top: 50%; width: 21%; height: 21%; margin: -10.5%; transform: rotate(var(--turn)) translateY(-295%); }
+.saved-order { position: relative; width: 18.5rem; rotate: 4deg; color: #0f172a; }
+.saved-order .receipt { width: 100%; margin-top: 0; }
+@media (max-width: 1023px) { .saved { width: 18.5rem; } }
+@media (min-width: 1280px) { .saved { margin-right: -5rem; } }
+
+/* ---- Past nights: a strip you push sideways ---- */
+
+.nights {
+  display: flex;
+  gap: 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
+  padding-inline: var(--gutter);
+  padding-bottom: 1.25rem;
+  --gutter: max(1rem, calc((100vw - 80rem) / 2 + 2rem));
+  scrollbar-width: thin;
+}
+.night { flex: none; scroll-snap-align: start; text-align: left; }
+.night-photo { height: min(clamp(17rem, 52svh, 30rem), 84vw); overflow: hidden; }
+.night-photo img { height: 100%; width: auto; max-width: 84vw; object-fit: cover; transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+button.night:hover .night-photo img { transform: scale(1.03); }
+
+/* Scroll-driven: no JavaScript, off the main thread, and simply still where the
+   browser doesn't support it. */
+@keyframes turn { from { transform: rotate(-70deg); } to { transform: rotate(70deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .seat-dish svg, .statement-plate, .saved-orbit { animation: turn linear both; animation-timeline: view(); }
+  }
+}

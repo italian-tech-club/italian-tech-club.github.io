@@ -38,7 +38,7 @@ const Navbar = () => {
       className={`fixed w-full z-50 backdrop-blur-md transition-[background-color,box-shadow,border-color] duration-300 ease-out-quint border-b ${
         scrolled
           ? 'bg-white/90 dark:bg-slate-950/90 border-slate-200/80 dark:border-slate-800 shadow-sm shadow-slate-900/5'
-          : 'bg-white/70 dark:bg-slate-950/70 border-transparent'
+          : 'bg-white/70 dark:bg-slate-950/90 border-transparent'
       }`}
     >
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -83,7 +83,7 @@ const Navbar = () => {
               rel="noopener noreferrer"
               className="px-4 xl:px-6 py-2.5 rounded-full whitespace-nowrap bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-medium hover:bg-itc-red dark:hover:bg-itc-red dark:hover:text-white transition-all duration-300 ease-out-quint hover:shadow-lg hover:shadow-itc-red/20 hover:-translate-y-0.5"
             >
-              Become a Member
+              Become a member
             </a>
           </div>
 
@@ -129,7 +129,7 @@ const Navbar = () => {
                 rel="noopener noreferrer"
                 className="mt-2 px-4 py-3 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-base font-semibold text-center hover:bg-itc-red dark:hover:bg-itc-red dark:hover:text-white transition-colors duration-300"
               >
-                Become a Member
+                Become a member
               </a>
             </div>
           </motion.div>

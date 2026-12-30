@@ -1,21 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import {
-  ArrowLeft,
-  ArrowRight,
-  AlertCircle,
-  Check,
-  Copy,
-  ExternalLink,
-  Loader2,
-  Lock,
-  Repeat,
-  ShieldCheck,
-  Ticket,
-} from 'lucide-react';
-import ThemeToggle from './ThemeToggle';
-import SectionEyebrow from './SectionEyebrow';
+import { AlertCircle, Check, Copy, ExternalLink, Loader2, Repeat, ShieldCheck, Ticket } from 'lucide-react';
+import Page, { Notice } from './Page';
 import PartnerLogo from './PartnerLogo';
 import { perkPartners, activeBenefits } from '../data/partners';
 import { getCommunitySession, memberAuthHeaders, clearMemberSession } from '../lib/memberSession';
@@ -39,12 +26,12 @@ const CodeBlock = ({ code }) => {
   return (
     <button
       onClick={copy}
-      className="group flex w-full items-center justify-between gap-3 rounded-xl border border-dashed border-itc-green/40 bg-itc-green/5 px-4 py-3 text-left transition-colors hover:border-itc-green"
+      className="group flex w-full items-center justify-between gap-3 border-2 border-dashed border-itc-green/40 bg-itc-green/5 px-4 py-3 text-left transition-colors hover:border-itc-green"
     >
       <span className="font-serial text-sm font-bold tracking-wider text-slate-900 dark:text-white sm:text-base">
         {code}
       </span>
-      <span className="flex flex-shrink-0 items-center gap-1.5 text-xs font-semibold text-itc-green">
+      <span className="flex flex-shrink-0 items-center gap-1.5 text-sm font-semibold text-itc-basil dark:text-emerald-400">
         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
         {copied ? 'Copied' : 'Copy'}
       </span>
@@ -55,11 +42,11 @@ const CodeBlock = ({ code }) => {
 const PerkCard = ({ partner, benefit, claim, onClaim, claiming, error }) => (
   <motion.div
     variants={fadeRise}
-    className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900"
+    className="slab flex flex-col p-6"
   >
     <div className="mb-4 flex items-start justify-between gap-4">
       <div>
-        <span className="rounded-full bg-itc-green/10 px-3 py-1 text-sm font-bold text-itc-green">
+        <span className="type-poster text-5xl text-itc-basil dark:text-emerald-400">
           {benefit.discount}
         </span>
         <h3 className="mt-3 text-lg font-bold leading-tight text-slate-900 dark:text-white">
@@ -68,29 +55,29 @@ const PerkCard = ({ partner, benefit, claim, onClaim, claiming, error }) => (
       </div>
       <span
         title={benefit.eligibility}
-        className="flex flex-shrink-0 items-center gap-1.5 rounded-full border border-slate-200 px-2.5 py-1 text-[11px] font-medium text-slate-500 dark:border-slate-700 dark:text-slate-400"
+        className="flex flex-shrink-0 items-center gap-1.5 rounded-full border-2 border-slate-900 px-2.5 py-1 text-sm font-medium text-slate-600 dark:border-slate-500 dark:text-slate-300"
       >
         {benefit.oneTime ? <Ticket className="h-3.5 w-3.5" /> : <Repeat className="h-3.5 w-3.5" />}
         {benefit.oneTime ? 'One-time' : 'Reusable'}
       </span>
     </div>
 
-    <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">{benefit.details}</p>
-    <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">{benefit.eligibility}</p>
+    <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-300">{benefit.details}</p>
+    <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{benefit.eligibility}</p>
 
-    <div className="mt-5 border-t border-slate-100 pt-5 dark:border-slate-800">
+    <div className="mt-5 border-t-2 border-slate-900 pt-5 dark:border-slate-500">
       {claim ? (
         <>
           <CodeBlock code={claim.code} />
           {claim.status === 'redeemed' ? (
-            <p className="mt-2.5 flex items-start gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-2.5 flex items-start gap-1.5 text-sm text-slate-600 dark:text-slate-300">
               <Check className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
               Marked as used by {partner.shortName}
               {claim.redeemedAt ? ` on ${new Date(claim.redeemedAt).toLocaleDateString()}` : ''}.
             </p>
           ) : (
-            <p className="mt-2.5 flex items-start gap-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-itc-green" />
+            <p className="mt-2.5 flex items-start gap-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-itc-basil dark:text-emerald-400" />
               {benefit.howTo}
             </p>
           )}
@@ -100,12 +87,12 @@ const PerkCard = ({ partner, benefit, claim, onClaim, claiming, error }) => (
           <button
             onClick={() => onClaim(benefit.id)}
             disabled={claiming}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-itc-green px-5 py-3 font-medium text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+            className="btn-ink w-full"
           >
             {claiming ? <Loader2 className="h-4 w-4 animate-spin" /> : <Ticket className="h-4 w-4" />}
             Unlock my code
           </button>
-          <p className="mt-2.5 text-xs leading-relaxed text-slate-400 dark:text-slate-500">
+          <p className="mt-2.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
             {partner.shortName} will see your name, member number, and a masked version of your email
             when they check the code — nothing else.
           </p>
@@ -113,7 +100,7 @@ const PerkCard = ({ partner, benefit, claim, onClaim, claiming, error }) => (
       )}
 
       {error && (
-        <p className="mt-2.5 flex items-center gap-1.5 text-xs text-red-500">
+        <p className="mt-2.5 flex items-center gap-1.5 text-sm text-red-500">
           <AlertCircle className="h-3.5 w-3.5 flex-shrink-0" /> {error}
         </p>
       )}
@@ -175,75 +162,28 @@ const CommunityPerks = () => {
   const perkCount = partners.reduce((total, partner) => total + activeBenefits(partner).length, 0);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-slate-50 transition-colors duration-300 dark:bg-slate-950">
-      {/* Top Controls */}
-      <div className="absolute left-6 right-6 top-6 z-20 flex items-center justify-between">
-        <Link
-          to="/community"
-          className="flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 py-3 pl-3 pr-5 text-sm font-medium text-slate-600 shadow-sm backdrop-blur-sm transition-all hover:text-itc-green hover:shadow-md dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-itc-green"
+    <Page
+      tone="yellow"
+      dish="cannoli"
+      title="Your perk codes"
+      lead={`${perkCount} offer${perkCount === 1 ? '' : 's'} from our partners, reserved for members of the club.`}
+    >
+      {memberView === false && (
+        <Notice
+          dish="caprese"
+          title="Sign in to unlock your codes"
+          actions={(
+            <>
+              <Link to="/community/manage" className="btn-ink">Member sign in</Link>
+              <Link to="/community/join" className="btn-line">Apply to join</Link>
+            </>
+          )}
         >
-          <ArrowLeft className="h-4 w-4" /> Community
-        </Link>
-        <ThemeToggle className="shadow-sm hover:shadow-md" />
-      </div>
-
-      {/* Background Effects */}
-      <div className="pointer-events-none absolute inset-0 z-0">
-        <div className="absolute -left-40 -top-40 h-[40rem] w-[40rem] rounded-full bg-itc-green/8 blur-3xl dark:bg-itc-green/10" />
-        <div className="absolute -right-40 top-1/3 h-[40rem] w-[40rem] rounded-full bg-itc-red/8 blur-3xl dark:bg-itc-red/10" />
-      </div>
-
-      <div className="relative z-10 mx-auto max-w-5xl px-4 pb-16 pt-28">
-        {/* Header */}
-        <motion.div variants={fadeRise} initial="hidden" animate="show" className="mb-12 text-center">
-          <SectionEyebrow className="mb-5 justify-center">Member perks</SectionEyebrow>
-          <h1 className="mb-4 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-4xl md:text-5xl">
-            Your
-            <span className="bg-gradient-to-r from-itc-green to-itc-red bg-clip-text text-transparent"> perk codes</span>
-          </h1>
-          <p className="mx-auto max-w-2xl px-4 text-base text-slate-600 dark:text-slate-400 sm:text-lg">
-            {perkCount} offer{perkCount === 1 ? '' : 's'} from our partners, reserved for members of the
-            Italian Tech Club NYC community.
-          </p>
-        </motion.div>
-
-        {memberView === false && (
-          <motion.div
-            variants={fadeRise}
-            initial="hidden"
-            animate="show"
-            className="rounded-3xl border border-slate-100 bg-gradient-to-r from-itc-green/10 via-white to-itc-red/10 p-6 text-center dark:border-slate-800 dark:via-slate-900 sm:p-10"
-          >
-            <Lock className="mx-auto mb-3 h-8 w-8 text-itc-green" />
-            <h2 className="mb-3 text-xl font-bold text-slate-900 dark:text-white sm:text-2xl">
-              Sign in to unlock your codes
-            </h2>
-            <p className="mx-auto mb-6 max-w-md text-sm text-slate-600 dark:text-slate-400 sm:text-base">
-              Codes are tied to your member profile. Sign in with your email — no password needed. Not a
-              member yet? Apply to join and the perks come with it.
-            </p>
-            <div className="flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link
-                to="/community/manage"
-                className="inline-flex items-center gap-2 rounded-full bg-slate-900 px-6 py-3 font-semibold text-white shadow-lg transition-all hover:-translate-y-1 hover:bg-itc-green hover:shadow-xl dark:bg-white dark:text-slate-900 dark:hover:bg-itc-green dark:hover:text-white sm:px-8 sm:py-4"
-              >
-                Member Sign In <ArrowRight className="h-5 w-5" />
-              </Link>
-              <Link
-                to="/community/join"
-                className="inline-flex items-center gap-2 rounded-full border border-slate-300 px-6 py-3 font-semibold text-slate-700 transition-all hover:border-itc-green hover:text-itc-green dark:border-slate-700 dark:text-slate-200 sm:px-8 sm:py-4"
-              >
-                Apply to Join
-              </Link>
-            </div>
-            <p className="mt-6 text-xs text-slate-500 dark:text-slate-400">
-              Curious what's on offer?{' '}
-              <Link to="/partners" className="font-medium text-itc-green hover:underline">
-                Browse our partners
-              </Link>
-            </p>
-          </motion.div>
-        )}
+          Codes are tied to your member profile. Sign in with your email, no password needed. Not a member yet?
+          Apply to join and the perks come with it. You can also{' '}
+          <Link to="/partners" className="font-semibold underline underline-offset-4">see who our partners are</Link> first.
+        </Notice>
+      )}
 
         {memberView && partners.map((partner) => (
           <section key={partner.slug} className="mb-12">
@@ -254,7 +194,7 @@ const CommunityPerks = () => {
                   <h2 className="font-bold leading-tight text-slate-900 dark:text-white">{partner.name}</h2>
                   <Link
                     to={`/partners/${partner.slug}`}
-                    className="text-xs font-medium text-itc-green hover:underline"
+                    className="text-sm font-medium text-itc-basil dark:text-emerald-400 hover:underline"
                   >
                     About this partner
                   </Link>
@@ -264,7 +204,7 @@ const CommunityPerks = () => {
                 href={partner.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-itc-green dark:text-slate-400"
+                className="flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-itc-green dark:text-slate-300"
               >
                 {partner.url.replace(/^https?:\/\//, '')} <ExternalLink className="h-3.5 w-3.5" />
               </a>
@@ -292,14 +232,13 @@ const CommunityPerks = () => {
           </section>
         ))}
 
-        <p className="mt-4 text-center text-xs text-slate-400 dark:text-slate-500">
+        <p className="mt-10">
           A code not working?{' '}
-          <a href="mailto:ciao@italiantechclubnyc.com" className="font-medium text-itc-green hover:underline">
+          <a href="mailto:ciao@italiantechclubnyc.com" className="font-medium text-itc-basil dark:text-emerald-400 hover:underline">
             ciao@italiantechclubnyc.com
           </a>
         </p>
-      </div>
-    </div>
+    </Page>
   );
 };
 

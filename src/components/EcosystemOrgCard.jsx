@@ -40,7 +40,7 @@ export const TieDot = ({ tie, theme, className = '' }) => {
 };
 
 export const TieBadge = ({ tie, theme }) => (
-  <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+  <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-slate-900 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-200">
     <TieDot tie={tie} theme={theme} />
     {TIES[tie].label}
   </span>
@@ -57,10 +57,10 @@ const EcosystemOrgCard = ({ org, theme, onSelect }) => {
       <div className="flex items-start gap-4">
         <EcosystemLogo org={org} theme={theme} size="h-14 w-14" />
         <div className="min-w-0">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+          <p className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
             {CLUSTER_BY_ID[org.cluster]?.name}
           </p>
-          <h2 className="mt-1 font-display text-lg font-extrabold leading-tight text-slate-900 dark:text-white">
+          <h2 className="mt-1 font-display text-lg font-bold leading-tight text-slate-900 dark:text-white">
             {org.name}
           </h2>
         </div>
@@ -69,25 +69,25 @@ const EcosystemOrgCard = ({ org, theme, onSelect }) => {
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <TieBadge tie={org.tie} theme={theme} />
         {org.city && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
             <MapPin className="h-3.5 w-3.5" /> {org.city}
           </span>
         )}
         {org.since && (
-          <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+          <span className="inline-flex items-center gap-1.5 text-xs text-slate-600 dark:text-slate-300">
             <Calendar className="h-3.5 w-3.5" /> since {org.since}
           </span>
         )}
       </div>
 
-      <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{org.blurb}</p>
+      <p className="mt-4 text-sm leading-relaxed text-slate-700 dark:text-slate-300">{org.blurb}</p>
 
       {org.tieNote && (
-        <div className="mt-4 rounded-2xl bg-slate-50 p-4 dark:bg-slate-800/60">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+        <div className="mt-4 bg-white p-4 dark:bg-slate-800/60">
+          <p className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
             {org.tie === 'none' ? 'Why it is on the map' : 'How we are linked'}
           </p>
-          <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{org.tieNote}</p>
+          <p className="mt-1.5 text-sm leading-relaxed text-slate-700 dark:text-slate-300">{org.tieNote}</p>
         </div>
       )}
 
@@ -96,20 +96,20 @@ const EcosystemOrgCard = ({ org, theme, onSelect }) => {
           href={org.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-itc-green hover:underline"
+          className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-itc-basil dark:text-emerald-400 hover:underline"
         >
           {org.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
           <ArrowUpRight className="h-4 w-4" />
         </a>
       )}
 
-      <div className="mt-6 border-t border-slate-100 pt-4 dark:border-slate-800">
-        <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500">
+      <div className="mt-6 border-t-2 border-slate-900 pt-4 dark:border-slate-500">
+        <p className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-400">
           <Link2 className="h-3.5 w-3.5" />
           {connections.length} documented link{connections.length === 1 ? '' : 's'}
         </p>
         {connections.length === 0 ? (
-          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+          <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
             Nothing on the record yet — an isolated node in this map, not necessarily in the city.
           </p>
         ) : (
@@ -122,19 +122,19 @@ const EcosystemOrgCard = ({ org, theme, onSelect }) => {
                   <button
                     type="button"
                     onClick={() => onSelect(other.id)}
-                    className="group w-full rounded-2xl border border-slate-100 p-3 text-left transition-colors hover:border-itc-green/50 dark:border-slate-800"
+                    className="group w-full border-2 border-slate-900 p-3 text-left transition-colors hover:border-itc-green/50 dark:border-slate-500"
                   >
                     <span className="flex items-center gap-2">
                       <TieDot tie={other.tie} theme={theme} />
                       <span className="text-sm font-semibold text-slate-900 group-hover:text-itc-green dark:text-white">
                         {other.short}
                       </span>
-                      <span className="ml-auto shrink-0 text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      <span className="ml-auto shrink-0 text-[10px] font-bold text-slate-600 dark:text-slate-400">
                         {EDGE_KIND_LABEL[connection.kind]}
                       </span>
                     </span>
                     {connection.note && (
-                      <span className="mt-1 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                      <span className="mt-1 block text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                         {connection.note}
                       </span>
                     )}

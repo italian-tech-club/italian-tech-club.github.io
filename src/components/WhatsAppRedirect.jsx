@@ -1,16 +1,19 @@
 import { useEffect } from 'react';
+import Page, { Notice } from './Page';
+
+const WHATSAPP_URL = 'https://chat.whatsapp.com/CllWSRvWX49GbLT7dGlSTm?mode=gi_t';
 
 const WhatsAppRedirect = () => {
   useEffect(() => {
-    window.location.href = 'https://chat.whatsapp.com/CllWSRvWX49GbLT7dGlSTm?mode=gi_t';
+    window.location.href = WHATSAPP_URL;
   }, []);
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-      <div className="text-center">
-        <p className="text-lg text-slate-600 dark:text-slate-400">Redirecting to WhatsApp...</p>
-      </div>
-    </div>
+    <Page links={false} footer={false}>
+      <Notice as="h1" title="Opening WhatsApp" actions={<a href={WHATSAPP_URL} className="btn-ink">Open it myself</a>}>
+        If nothing happens in a few seconds, use the button.
+      </Notice>
+    </Page>
   );
 };
 

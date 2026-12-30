@@ -2,7 +2,7 @@ import { useState } from 'react';
 
 const TONES = {
   danger: 'bg-itc-red text-white hover:bg-red-700',
-  primary: 'bg-itc-green text-white hover:bg-emerald-700',
+  primary: 'bg-itc-basil text-white hover:bg-slate-900',
 };
 
 /**
@@ -56,7 +56,7 @@ export default function ConfirmButton({
       <button
         type="button"
         onClick={() => setArmed(false)}
-        className="px-3 py-1.5 rounded-full text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
+        className="px-3 py-1.5 rounded-full text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
       >
         Cancel
       </button>

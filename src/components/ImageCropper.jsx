@@ -103,15 +103,15 @@ const ImageCropper = ({ imageFile, onCropComplete, onCancel, outputSize = DEFAUL
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl max-w-lg w-full max-h-[90vh] overflow-hidden shadow-2xl transition-colors duration-300">
+      <div className="bg-white dark:bg-slate-900 max-w-lg w-full max-h-[90vh] overflow-hidden transition-colors">
         {/* Header */}
-        <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <div className="p-4 border-b-2 border-slate-900 dark:border-slate-500 flex items-center justify-between">
           <h3 className="font-bold text-slate-900 dark:text-white">Crop Your Photo</h3>
           <button
             onClick={onCancel}
             className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors"
           >
-            <X className="w-5 h-5 text-slate-500 dark:text-slate-400" />
+            <X className="w-5 h-5 text-slate-600 dark:text-slate-300" />
           </button>
         </div>
 
@@ -141,33 +141,33 @@ const ImageCropper = ({ imageFile, onCropComplete, onCancel, outputSize = DEFAUL
         </div>
 
         {/* Controls */}
-        <div className="p-4 border-t border-slate-100 dark:border-slate-800">
+        <div className="p-4 border-t-2 border-slate-900 dark:border-slate-500">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <button
                 onClick={() => setScale(s => Math.max(0.5, s - 0.1))}
-                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 title="Zoom out"
               >
-                <ZoomOut className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+                <ZoomOut className="w-5 h-5 text-slate-700 dark:text-slate-300" />
               </button>
-              <span className="text-sm text-slate-500 dark:text-slate-400 w-12 text-center">{Math.round(scale * 100)}%</span>
+              <span className="text-sm text-slate-600 dark:text-slate-300 w-12 text-center">{Math.round(scale * 100)}%</span>
               <button
                 onClick={() => setScale(s => Math.min(3, s + 0.1))}
-                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
+                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                 title="Zoom in"
               >
-                <ZoomIn className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+                <ZoomIn className="w-5 h-5 text-slate-700 dark:text-slate-300" />
               </button>
               <button
                 onClick={resetCrop}
-                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors ml-2"
+                className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors ml-2"
                 title="Reset"
               >
-                <RotateCcw className="w-5 h-5 text-slate-600 dark:text-slate-400" />
+                <RotateCcw className="w-5 h-5 text-slate-700 dark:text-slate-300" />
               </button>
             </div>
-            <p className="text-xs text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               Output: {CROP_SIZE}×{CROP_SIZE}px
             </p>
           </div>
@@ -175,13 +175,13 @@ const ImageCropper = ({ imageFile, onCropComplete, onCancel, outputSize = DEFAUL
           <div className="flex gap-3">
             <button
               onClick={onCancel}
-              className="flex-1 py-3 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
+              className="btn-line flex-1"
             >
               Cancel
             </button>
             <button
               onClick={getCroppedImg}
-              className="flex-1 py-3 rounded-xl bg-itc-green text-white font-medium hover:bg-itc-green/90 transition-colors flex items-center justify-center gap-2"
+              className="btn-ink flex-1"
             >
               <Check className="w-5 h-5" />
               Apply Crop

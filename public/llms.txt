@@ -1,0 +1,23 @@
+# Italian Tech Club New York
+
+> The New York chapter of the Italian Tech Club: a community of Italian founders, engineers, researchers and investors living in New York City. Members meet at aperitivi, dinners and tech talks, usually once a month.
+
+Membership is by application and reviewed by people on a rolling basis. Il Posto Fisso, the standing members' aperitivo, happens once a month; its date is announced in the members' WhatsApp chat, not on the website.
+
+## Join and contact
+
+- [Membership application](https://www.gomry.com/form/Italian-Tech-Club-General-application-form-68uJSn7PbLmevuO2T0c5): the form every new member fills in
+- Email: ciao@italiantechclubnyc.com
+- [LinkedIn](https://www.linkedin.com/company/italian-tech-club)
+- [Instagram](https://www.instagram.com/italiantechclub.nyc)
+
+## Pages
+
+- [Events](https://italiantechclubnyc.com/events): upcoming and past events, with photos
+- [Community](https://italiantechclubnyc.com/community): the member directory; full profiles are visible to members only
+- [Partners](https://italiantechclubnyc.com/partners): partner organizations and what they offer members
+- [Sponsor](https://italiantechclubnyc.com/sponsor): sponsor an event
+
+## Data
+
+- [Events as JSON](https://italiantechclubnyc.com/api/events): public, no key needed. Posters are inline base64 images, so the response is large.

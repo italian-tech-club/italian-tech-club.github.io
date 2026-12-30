@@ -24,7 +24,7 @@ const matches = (org, query) => {
 };
 
 const panelClasses =
-  'rounded-2xl border border-slate-200 bg-white/90 shadow-lg shadow-slate-900/5 backdrop-blur-md dark:border-slate-700/70 dark:bg-slate-900/85';
+  ' border-2 border-slate-900 bg-white    dark:border-slate-300 dark:bg-slate-950';
 
 const Chip = ({ active, onClick, children, title }) => (
   <button
@@ -34,7 +34,7 @@ const Chip = ({ active, onClick, children, title }) => (
     className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
       active
         ? 'border-itc-green bg-itc-green/10 text-itc-green'
-        : 'border-slate-200 bg-white/80 text-slate-600 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:text-white'
+        : 'border-slate-200 bg-white/80 text-slate-600 hover:text-slate-900 dark:border-slate-300 dark:bg-slate-900/70 dark:text-slate-300 dark:hover:text-white'
     }`}
   >
     {children}
@@ -119,7 +119,7 @@ const Ecosystem = () => {
       <div className="pointer-events-none absolute left-4 top-4 flex items-start gap-2">
         <Link
           to="/"
-          className="pointer-events-auto rounded-xl border border-slate-200 bg-white/85 p-2.5 text-slate-600 shadow-sm backdrop-blur transition-colors hover:text-itc-green dark:border-slate-700 dark:bg-slate-900/85 dark:text-slate-300"
+          className="pointer-events-auto  border-2 border-slate-900 bg-white p-2.5 text-slate-600   transition-colors hover:text-itc-green dark:border-slate-300 dark:bg-slate-950 dark:text-slate-300"
           title="Italian Tech Club NYC"
         >
           <Home className="h-4 w-4" />
@@ -154,10 +154,10 @@ const Ecosystem = () => {
             setShowFilters((open) => !open);
             setShowLegend(false);
           }}
-          className={`rounded-xl border p-2.5 shadow-sm backdrop-blur transition-colors ${
+          className={` border p-2.5   transition-colors ${
             showFilters || filtersOn
               ? 'border-itc-green bg-itc-green/10 text-itc-green'
-              : 'border-slate-200 bg-white/85 text-slate-600 hover:text-itc-green dark:border-slate-700 dark:bg-slate-900/85 dark:text-slate-300'
+              : 'border-slate-200 bg-white text-slate-600 hover:text-itc-green dark:border-slate-300 dark:bg-slate-950 dark:text-slate-300'
           }`}
           title="Search and filter"
           aria-label="Search and filter"
@@ -170,17 +170,17 @@ const Ecosystem = () => {
             setShowLegend((open) => !open);
             setShowFilters(false);
           }}
-          className={`rounded-xl border p-2.5 shadow-sm backdrop-blur transition-colors ${
+          className={` border p-2.5   transition-colors ${
             showLegend
               ? 'border-itc-green bg-itc-green/10 text-itc-green'
-              : 'border-slate-200 bg-white/85 text-slate-600 hover:text-itc-green dark:border-slate-700 dark:bg-slate-900/85 dark:text-slate-300'
+              : 'border-slate-200 bg-white text-slate-600 hover:text-itc-green dark:border-slate-300 dark:bg-slate-950 dark:text-slate-300'
           }`}
           title="How to read the map"
           aria-label="How to read the map"
         >
           <BookOpen className="h-4 w-4" />
         </button>
-        <ThemeToggle className="shadow-sm backdrop-blur" />
+        <ThemeToggle className=" " />
       </div>
 
       {/* Filter drawer */}
@@ -200,7 +200,7 @@ const Ecosystem = () => {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder={`Search ${ORGS.length} organizations`}
-                className="w-full rounded-full border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-itc-green focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+                className="w-full rounded-full border-2 border-slate-900 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-itc-green focus:outline-none dark:border-slate-300 dark:bg-slate-800 dark:text-white"
               />
             </div>
 

@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Hero from './components/Hero';
@@ -38,9 +38,15 @@ import Ecosystem from './components/Ecosystem';
 import EcosystemAbout from './components/EcosystemAbout';
 import I4Page from './components/I4Page';
 import Unsubscribe from './components/Unsubscribe';
+import { FIRST_ORDER } from './lib/orders';
+import { registerAgentTools } from './lib/agentTools';
+import './components/home.css';
 
 // Homepage component with all sections.
 const HomePage = () => {
+  // Picked in "What are you hungry for?", printed again on the receipt at the end.
+  const [picked, setPicked] = useState(FIRST_ORDER);
+
   useEffect(() => {
     // Handle hash navigation on load
     if (window.location.hash) {
@@ -55,18 +61,18 @@ const HomePage = () => {
   }, []);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 selection:bg-itc-green selection:text-white transition-colors duration-300">
+    <div className="min-h-screen bg-white font-display selection:bg-itc-green selection:text-white dark:bg-slate-950">
       <Navbar />
       <main>
         <Hero />
         <About />
-        <Activities />
+        <Activities picked={picked} onPick={setPicked} />
         <Events />
         <CommunityTeaser />
         <Team />
         <PartnersTeaser />
         <Sponsor />
-        <Contact />
+        <Contact picked={picked} />
       </main>
       <Footer />
     </div>
@@ -80,6 +86,8 @@ function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
+
+  useEffect(() => registerAgentTools(), []);
 
   return (
     <Routes>

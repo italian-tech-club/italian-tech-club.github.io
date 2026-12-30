@@ -1,9 +1,9 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { MapPin, ArrowRight, CalendarCheck, Clock, Image as ImageIcon, X, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
+import { MapPin, X, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import eventsData from '../data/events.json';
-import { EASE, fadeRise, hoverSpring, VIEWPORT } from '../lib/motion';
+import { EASE, fadeRise, VIEWPORT } from '../lib/motion';
 import {
   editionsOf,
   expandOccurrences,
@@ -17,12 +17,12 @@ import {
   startOfToday,
   toISODate,
 } from '../lib/eventSchedule';
-import SectionEyebrow from './SectionEyebrow';
 import SeriesCard from './SeriesCard';
+import PastNights, { Night, hasPhotos } from './PastNights';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
-const HOMEPAGE_EVENTS_LIMIT = 4;
+const HOMEPAGE_UPCOMING_LIMIT = 4;
 
 // How many future dates of a series to show after the next one.
 const FOLLOWING_DATES = 3;
@@ -79,10 +79,11 @@ const GalleryModal = ({ event, onClose }) => {
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
       onClick={onClose}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/95 p-4"
     >
       <button 
         onClick={onClose}
+        aria-label="Close"
         className="absolute top-4 right-4 p-2 text-white/50 hover:text-white transition-colors z-50"
       >
         <X className="w-8 h-8" />
@@ -101,7 +102,7 @@ const GalleryModal = ({ event, onClose }) => {
             transition={{ duration: 0.3, ease: EASE }}
             src={current.src}
             alt={`Gallery image ${currentIndex + 1}`}
-            className="max-h-[85vh] max-w-full object-contain rounded-lg shadow-2xl"
+            className="max-h-[85vh] max-w-full object-contain"
             onClick={(e) => e.stopPropagation()}
           />}
         </AnimatePresence>
@@ -110,13 +111,13 @@ const GalleryModal = ({ event, onClose }) => {
           <>
             <button
               onClick={prevImage}
-              className="absolute left-4 p-3 rounded-full bg-black/50 text-white hover:bg-white/20 transition-colors backdrop-blur-sm"
+              className="absolute left-4 p-3 rounded-full bg-black/50 text-white hover:bg-white/20 transition-colors"
             >
               <ChevronLeft className="w-6 h-6" />
             </button>
             <button
               onClick={nextImage}
-              className="absolute right-4 p-3 rounded-full bg-black/50 text-white hover:bg-white/20 transition-colors backdrop-blur-sm"
+              className="absolute right-4 p-3 rounded-full bg-black/50 text-white hover:bg-white/20 transition-colors"
             >
               <ChevronRight className="w-6 h-6" />
             </button>
@@ -148,7 +149,7 @@ const GalleryModal = ({ event, onClose }) => {
                         e.stopPropagation();
                         setCurrentIndex(groupOffsets[groupIndex]);
                       }}
-                      className={`font-mono text-[10px] uppercase tracking-widest transition-colors ${
+                      className={`text-sm font-semibold transition-colors ${
                         current?.groupIndex === groupIndex ? 'text-white' : 'text-white/40 hover:text-white/70'
                       }`}
                     >
@@ -167,7 +168,7 @@ const GalleryModal = ({ event, onClose }) => {
         <p className="text-white/60 text-sm">
           {slides.length === 0 ? 'Loading photos…' : (
             <>
-              {current?.label && <span className="font-mono uppercase tracking-widest text-white/80">{current.label} · </span>}
+              {current?.label && <span className="font-semibold text-white">{current.label} · </span>}
               {currentIndex + 1} / {slides.length}
             </>
           )}
@@ -177,133 +178,39 @@ const GalleryModal = ({ event, onClose }) => {
   );
 };
 
-const EventCard = ({ date, month, title, subtitle, location, time, type, link, isPast, delay, poster, gallery, galleryCount, onOpenGallery }) => {
-  // A poster path can be wired up before the artwork lands in the repo — fall
+// An upcoming night. Past ones are shown by their photos, not by a card.
+const EventCard = ({ date, month, title, subtitle, location, time, type, link, poster }) => {
+  // A poster path can be wired up before the artwork lands in the repo: fall
   // back to the date tile instead of showing a broken image.
   const [posterFailed, setPosterFailed] = useState(false);
-  const showPoster = poster && !posterFailed;
-  const hasGallery = isPast && ((gallery?.length || 0) > 0 || (galleryCount || 0) > 0);
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-60px" }}
-      transition={{ delay, duration: 0.55, ease: EASE }}
-      whileHover={isPast ? undefined : { y: -3, transition: hoverSpring }}
-      className={`flex flex-col md:flex-row gap-6 items-start md:items-center p-6 rounded-2xl border transition-[border-color,box-shadow,background-color] duration-300 ease-out-quint group relative overflow-hidden ${
-        isPast
-          ? 'bg-slate-50 dark:bg-slate-900 border-slate-100 dark:border-slate-800'
-          : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-xl hover:border-itc-green/30 dark:hover:border-itc-green/30'
-      }`}
-    >
-      {/* Media column (fixed size so poster & calendar match) */}
-      <div className="flex-shrink-0 w-32 aspect-square">
-        {showPoster ? (
-          <div
-            onClick={() => hasGallery && onOpenGallery()}
-            className={`w-full h-full rounded-xl overflow-hidden shadow-sm border border-slate-100 dark:border-slate-800 ${hasGallery ? 'cursor-pointer hover:shadow-md transition-shadow' : ''}`}
-          >
-            <img
-              src={poster}
-              alt={`${title} poster`}
-              className="w-full h-full object-cover"
-              onError={() => setPosterFailed(true)}
-            />
-          </div>
+    <article className="flex flex-col gap-6 border-[3px] border-slate-900 bg-white p-5 text-slate-900 dark:border-slate-300 dark:bg-slate-950 dark:text-white md:flex-row md:items-center md:gap-8 md:p-6">
+      <div className="aspect-square w-40 flex-shrink-0 md:w-44">
+        {poster && !posterFailed ? (
+          <img src={poster} alt={`${title} poster`} className="h-full w-full object-cover" onError={() => setPosterFailed(true)} />
         ) : (
-          <div className={`w-full h-full rounded-xl relative flex flex-col items-center justify-center border ${
-            isPast ? 'bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700' : 'bg-white dark:bg-slate-800 border-slate-100 dark:border-slate-700 shadow-inner'
-          }`}>
-            <span
-              className={`absolute top-4 text-base font-extrabold uppercase tracking-widest ${
-                isPast ? 'text-slate-500 dark:text-slate-400' : 'text-itc-red'
-              }`}
-            >
-              {month}
-            </span>
-            <span className={`text-5xl font-bold leading-none mt-4 ${isPast ? 'text-slate-400 dark:text-slate-500' : 'text-slate-900 dark:text-white'}`}>{date}</span>
+          <div className="type-poster flex h-full flex-col items-center justify-center bg-itc-red text-white">
+            <span className="text-3xl">{month}</span>
+            <span className="text-8xl">{date}</span>
           </div>
         )}
       </div>
-      
-      <div className="flex-grow space-y-2 py-1">
-        {/* Date Row (Only shown if poster exists) */}
-        {showPoster && (
-          <div className={`text-sm font-bold uppercase tracking-wider mb-1 ${isPast ? 'text-slate-500 dark:text-slate-400' : 'text-itc-red'}`}>
-            {month} {date}
-          </div>
-        )}
-
-        <div className="flex flex-wrap items-center gap-3">
-          <span className={`px-3 py-1 rounded-full text-xs font-medium ${
-              isPast ? 'bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-400' : 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-          }`}>
-            {type}
-          </span>
-          {isPast && (
-              <span className="flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-                  <CalendarCheck className="w-3 h-3" /> Past Event
-              </span>
-          )}
-          {!isPast && time && (
-               <span className="flex items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
-                  <Clock className="w-3 h-3" /> {time}
-              </span>
-          )}
-        </div>
-        
-        <div>
-          <h3 className={`text-xl font-bold mb-1 transition-colors ${
-              isPast ? 'text-slate-600 dark:text-slate-400' : 'text-slate-900 dark:text-white group-hover:text-itc-green'
-          }`}>
-              {title}
-          </h3>
-          {subtitle && <p className="text-slate-600 dark:text-slate-400 text-sm">{subtitle}</p>}
-        </div>
-
-        <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 text-sm">
-          <MapPin className="w-4 h-4" />
-          {location}
-        </div>
+      <div className="min-w-0 flex-grow">
+        <p className="font-bold text-itc-red dark:text-red-400">{month} {date}{time && `, ${time}`}</p>
+        <h3 className="type-poster mt-1 text-4xl md:text-5xl">{title}</h3>
+        {subtitle && <p className="mt-2">{subtitle}</p>}
+        <p className="mt-2 flex items-center gap-2 text-slate-700 dark:text-slate-300"><MapPin className="h-4 w-4 flex-shrink-0" /> {location}</p>
+        {type && <p className="mt-1 text-slate-700 dark:text-slate-300">{type}</p>}
       </div>
-
-      <div className="flex-shrink-0 mt-4 md:mt-0 w-full md:w-auto flex flex-col gap-2">
-        {!isPast && !link && (
-          <span className="w-full md:w-auto inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-full text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
-            <Lock className="w-4 h-4 flex-shrink-0" />
-            {type && /members?/i.test(type) ? 'Members event' : 'Private event'}
-          </span>
-        )}
-
-        {((!isPast && link) || (isPast && !hasGallery)) && (
-          <a
-            href={link}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={`w-full md:w-auto px-6 py-2.5 rounded-full text-sm font-bold transition-colors flex items-center justify-center gap-2 ${
-              isPast
-                  ? 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 cursor-not-allowed'
-                  : 'bg-itc-green text-white group-hover:bg-itc-red shadow-lg shadow-itc-green/20'
-            }`}
-            onClick={isPast ? (e) => e.preventDefault() : undefined}
-          >
-            {isPast ? 'Event Ended' : 'Register Now'}
-            {!isPast && <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />}
-          </a>
-        )}
-
-        {hasGallery && (
-          <button
-            onClick={() => onOpenGallery()}
-            className="w-full md:w-auto px-6 py-2.5 rounded-full text-sm font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors flex items-center justify-center gap-2 shadow-sm hover:shadow-md"
-          >
-            <ImageIcon className="w-4 h-4" />
-            View Photos
-          </button>
-        )}
-      </div>
-    </motion.div>
+      {link ? (
+        <a href={link} target="_blank" rel="noopener noreferrer" className="btn-ink flex-shrink-0">Save your seat</a>
+      ) : (
+        <span className="flex flex-shrink-0 items-center gap-2 font-semibold">
+          <Lock className="h-4 w-4" /> {type && /members?/i.test(type) ? 'Members only' : 'Private event'}
+        </span>
+      )}
+    </article>
   );
 };
 
@@ -442,16 +349,12 @@ const Events = ({ showAll = false }) => {
     return { upcomingEvents: upcoming, pastEvents: past };
   }, [events]);
 
-  const totalEvents = upcomingEvents.length + pastEvents.length;
   const displayedUpcoming = showAll
     ? upcomingEvents
-    : upcomingEvents.slice(0, HOMEPAGE_EVENTS_LIMIT);
-  const remainingSlots = Math.max(HOMEPAGE_EVENTS_LIMIT - displayedUpcoming.length, 0);
-  const displayedPast = showAll ? pastEvents : pastEvents.slice(0, remainingSlots);
-  const showViewAllCTA = !showAll && totalEvents > HOMEPAGE_EVENTS_LIMIT;
+    : upcomingEvents.slice(0, HOMEPAGE_UPCOMING_LIMIT);
 
   return (
-    <section id="events" className="py-24 bg-white dark:bg-slate-950 transition-colors duration-300 relative">
+    <section id="events" className={`${showAll ? '' : 'py-24 md:py-32'} bg-white dark:bg-slate-950 text-slate-900 dark:text-white relative`}>
       <AnimatePresence>
         {selectedGalleryEvent && (
           <GalleryModal 
@@ -460,7 +363,8 @@ const Events = ({ showAll = false }) => {
           />
         )}
       </AnimatePresence>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className={showAll ? '' : 'mx-auto max-w-7xl px-4 sm:px-6 lg:px-8'}>
+        {!showAll && (
         <div className="flex flex-col md:flex-row justify-between items-end mb-12 gap-4">
           <motion.div
             variants={fadeRise}
@@ -468,9 +372,8 @@ const Events = ({ showAll = false }) => {
             whileInView="show"
             viewport={VIEWPORT}
           >
-            <SectionEyebrow className="mb-4">Where we gather</SectionEyebrow>
-            <h2 className="text-3xl md:text-4xl font-bold text-slate-900 dark:text-white mb-4">
-                Events
+            <h2 className="type-poster text-6xl md:text-8xl text-slate-900 dark:text-white mb-6">
+                Next at the table
             </h2>
             <p className="text-lg text-slate-600 dark:text-slate-400 max-w-2xl">
               Join our exclusive gatherings in the heart of New York City.
@@ -480,14 +383,15 @@ const Events = ({ showAll = false }) => {
             </p>
           </motion.div>
         </div>
+        )}
 
         <div className="space-y-6">
           {/* Upcoming Events */}
-          <div className="mb-12">
-              <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-6">Upcoming</h3>
+          <div className="gingham">
+              
               {displayedUpcoming.length > 0 ? (
                 <div className="space-y-6">
-                  {displayedUpcoming.map((event, index) => {
+                  {displayedUpcoming.map((event) => {
                     const { date, month } = formatEventDate(event.date);
 
                     if (isRecurring(event)) {
@@ -513,78 +417,65 @@ const Events = ({ showAll = false }) => {
                           time={event.time || null}
                           type={event.type}
                           link={event.link}
-                          isPast={false}
-                          delay={Math.min(index * 0.1, 0.5)}
                           poster={event.poster}
-                          gallery={event.gallery}
-                          galleryCount={event.galleryCount}
-                          onOpenGallery={() => openGallery(event)}
                       />
                     );
                   })}
                 </div>
               ) : (
-                <div className="p-8 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center">
-                    <h4 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No upcoming events at the moment</h4>
-                    <p className="text-slate-600 dark:text-slate-400 mb-6">
-                        We are working on the next gathering. Follow us to get notified when new events are announced.
+                <div className="bg-white p-8 text-center text-slate-900">
+                    <h4 className="type-poster mb-3 text-5xl">Nothing on the table yet</h4>
+                    <p className="mb-6 text-lg">
+                        We are setting up the next gathering. Join the club to hear about it first.
                     </p>
                     <a 
                         href="https://www.gomry.com/form/Italian-Tech-Club-General-application-form-68uJSn7PbLmevuO2T0c5"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors"
+                        className="btn-ink"
                     >
-                        Join the Club
+                        Join the club
                     </a>
                 </div>
               )}
           </div>
 
-          {/* Past Events */}
-          {displayedPast.length > 0 && (
-            <div>
-                <h3 className="text-sm font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-6">Past Events</h3>
-                <div className="space-y-6">
-                  {displayedPast.map((event, index) => {
-                    const { date, month } = formatEventDate(event.date);
-                    return (
-                      <EventCard 
-                          key={event.date + event.title}
-                          date={date}
-                          month={month}
-                          title={event.title}
-                          subtitle={event.subtitle || null}
-                          location={event.location}
-                          time={event.time || null}
-                          type={event.type}
-                          link={event.link}
-                          isPast={true}
-                          delay={Math.min(index * 0.1, 0.5)}
-                          poster={event.poster}
-                          gallery={event.gallery}
-                          galleryCount={event.galleryCount}
-                          onOpenGallery={() => openGallery(event)}
-                      />
-                    );
-                  })}
-                </div>
+          {showAll && pastEvents.length > 0 && (
+            <div className="pt-14">
+              <h2 className="type-poster mb-8 text-6xl md:text-7xl">Nights so far</h2>
+              <div className="nights-grid">
+                {pastEvents.filter(hasPhotos).map((event) => (
+                  <Night key={event.date + event.title} event={event} onOpen={() => openGallery(event)} loadPhotos={fetchGallery} />
+                ))}
+              </div>
+              {pastEvents.some((event) => !hasPhotos(event)) && (
+                <>
+                  <h3 className="panel-title mt-20">The ones nobody photographed</h3>
+                  <ul className="mt-5 border-t-[3px] border-slate-900 dark:border-slate-300">
+                    {pastEvents.filter((event) => !hasPhotos(event)).map((event) => (
+                      <li key={event.date + event.title} className="flex flex-col gap-1 border-b-[3px] border-slate-900 py-4 dark:border-slate-300 md:flex-row md:items-baseline md:gap-8">
+                        <span className="w-40 flex-shrink-0 font-semibold">{formatShortDate(event.date)}, {event.date.slice(0, 4)}</span>
+                        <span className="text-xl font-bold">{event.title}</span>
+                        <span className="text-slate-700 dark:text-slate-300 md:ml-auto">{event.location}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
             </div>
           )}
 
-          {showViewAllCTA && (
-            <div className="flex justify-center pt-6">
-              <Link
-                to="/events"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors"
-              >
-                View all events
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          )}
         </div>
       </div>
+
+      {!showAll && (
+        <>
+          <PastNights events={pastEvents} onOpen={openGallery} loadPhotos={fetchGallery} />
+          <div className="mx-auto mt-10 max-w-7xl px-4 sm:px-6 lg:px-8">
+            <Link to="/events" className="btn-ink dark:!bg-white dark:!text-slate-900">See every event</Link>
+          </div>
+        </>
+      )}
     </section>
   );
 };

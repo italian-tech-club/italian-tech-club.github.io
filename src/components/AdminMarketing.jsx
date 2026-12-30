@@ -45,13 +45,13 @@ const relTime = (iso) => {
 
 const Field = ({ label, hint, children }) => (
   <label className="block">
-    <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{label}</span>
-    {hint && <span className="ml-2 text-xs font-normal text-slate-400 dark:text-slate-500">{hint}</span>}
+    <span className="text-xs font-bold text-slate-600 dark:text-slate-300">{label}</span>
+    {hint && <span className="ml-2 text-xs font-normal text-slate-600 dark:text-slate-400">{hint}</span>}
     <div className="mt-1.5">{children}</div>
   </label>
 );
 
-const INPUT = 'w-full px-3 py-2 rounded-lg text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-itc-green/40';
+const INPUT = 'w-full px-3 py-2 text-sm bg-white dark:bg-slate-800 border-2 border-slate-900 dark:border-slate-500 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-itc-green/40';
 
 const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
   const [campaigns, setCampaigns] = useState([]);
@@ -210,14 +210,14 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
   if (loading) {
     return (
       <div className="flex justify-center py-20">
-        <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+        <Loader2 className="w-8 h-8 animate-spin text-slate-600 dark:text-slate-300" />
       </div>
     );
   }
 
   if (loadError) {
     return (
-      <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 flex items-center gap-2 text-sm">
+      <div className="p-4 bg-amber-50 dark:bg-amber-900/20 text-amber-700 dark:text-amber-300 flex items-center gap-2 text-sm">
         <AlertCircle className="w-4 h-4" /> {loadError}
       </div>
     );
@@ -231,14 +231,14 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
       {audience && (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
           {AUDIENCES.map((a) => (
-            <div key={a.key} className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+            <div key={a.key} className="p-4 bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-500">
               <div className="text-2xl font-bold text-slate-900 dark:text-white">{audience[a.key]}</div>
-              <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">{a.label}</div>
+              <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">{a.label}</div>
             </div>
           ))}
-          <div className="p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
+          <div className="p-4 bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-500">
             <div className="text-2xl font-bold text-itc-red">{audience.optedOut}</div>
-            <div className="text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 mt-0.5">Opted out</div>
+            <div className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">Opted out</div>
           </div>
         </div>
       )}
@@ -251,13 +251,13 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
             <button
               onClick={fetchData}
               title="Refresh"
-              className="flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-itc-green"
+              className="flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-itc-green"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Refresh
             </button>
             <button
               onClick={startNew}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold bg-itc-green text-white hover:bg-emerald-700 transition-colors"
+              className="btn-ink btn-small"
             >
               <Plus className="w-4 h-4" /> New campaign
             </button>
@@ -265,29 +265,29 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
         </div>
 
         {campaigns.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400">No campaigns yet — compose one below.</p>
+          <p className="text-sm text-slate-600 dark:text-slate-300">No campaigns yet — compose one below.</p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {campaigns.map((c) => (
               <button
                 key={c._id}
                 onClick={() => openCampaign(c)}
-                className={`text-left p-4 rounded-2xl border transition-colors ${
+                className={`text-left p-4 border-2 transition-colors ${
                   editingId === c._id
-                    ? 'border-itc-green bg-itc-green/5'
-                    : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
+                    ? 'border-itc-basil bg-itc-green/5'
+                    : 'border-slate-900 dark:border-slate-500 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'
                 }`}
               >
                 <div className="flex items-center gap-2">
                   <span className="font-bold text-slate-900 dark:text-white truncate">{c.name}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                     c.status === 'sent'
-                      ? 'bg-itc-green/10 text-itc-green'
-                      : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
+                      ? 'bg-itc-green/10 text-itc-basil dark:text-emerald-400'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
                   }`}>{c.status}</span>
                 </div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate">{c.subject}</div>
-                <div className="text-xs text-slate-400 dark:text-slate-500 mt-2">
+                <div className="text-xs text-slate-600 dark:text-slate-300 mt-1 truncate">{c.subject}</div>
+                <div className="text-xs text-slate-600 dark:text-slate-400 mt-2">
                   {c.sentCount ? `${c.sentCount} sent · ${relTime(c.lastSentAt)}` : 'never sent'}
                   {c.failedCount ? ` · ${c.failedCount} failed` : ''}
                 </div>
@@ -300,9 +300,9 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
       {current && <MarketingAnalytics key={current._id} campaign={current} authHeaders={authHeaders} onUnauthorized={onUnauthorized} />}
 
       {/* Composer */}
-      <section className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-5">
+      <section className="p-5 bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-500 space-y-5">
         <div className="flex items-center gap-2">
-          <Mail className="w-4 h-4 text-itc-green" />
+          <Mail className="w-4 h-4 text-itc-basil dark:text-emerald-400" />
           <h3 className="font-bold text-slate-900 dark:text-white">
             {editingId ? `Editing: ${current?.name || draft.name}` : 'New campaign'}
           </h3>
@@ -314,7 +314,7 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
                 onConfirm={handleDelete}
                 disabled={!!busy}
                 title="Delete campaign"
-                className="p-2 rounded-full text-slate-400 hover:text-itc-red hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="p-2 rounded-full text-slate-600 dark:text-slate-300 hover:text-itc-red hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
               >
                 <Trash2 className="w-4 h-4" />
               </ConfirmButton>
@@ -348,7 +348,7 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
             <option value="registration">Event RSVP or ticket (Gomry / Luma)</option>
             <option value="profile_claim">First member profile claim</option>
           </select>
-          <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">Conversions count completed actions within 30 days of a recorded button click. Use the Gomry or Luma event URL as the button link; registration sync needs access to that event platform.</p>
+          <p className="mt-1.5 text-xs text-slate-600 dark:text-slate-300">Conversions count completed actions within 30 days of a recorded button click. Use the Gomry or Luma event URL as the button link; registration sync needs access to that event platform.</p>
         </Field>
 
         <Field label="Preheader" hint="the grey line after the subject in the inbox">
@@ -365,7 +365,7 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
         </div>
 
         <Field label="Body" hint="blank line = new paragraph · **bold** · [link](url) · {{firstName}}">
-          <textarea value={draft.body} onChange={set('body')} rows={10} className={`${INPUT} font-mono`} />
+          <textarea value={draft.body} onChange={set('body')} rows={10} className={`${INPUT} `} />
         </Field>
 
         {/* A textarea, not an input: a sign-off is two lines ("A presto," /
@@ -379,7 +379,7 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
             <input value={draft.promoTitle} onChange={set('promoTitle')} placeholder="Solo per i membri ITC" className={INPUT} />
           </Field>
           <Field label="Promo code" hint="empty = no block">
-            <input value={draft.promoCode} onChange={set('promoCode')} placeholder="ITC-MEMBER-26" className={`${INPUT} font-mono`} />
+            <input value={draft.promoCode} onChange={set('promoCode')} placeholder="ITC-MEMBER-26" className={`${INPUT} `} />
           </Field>
           <Field label="Promo note">
             <input value={draft.promoNote} onChange={set('promoNote')} placeholder="10% di sconto al checkout" className={INPUT} />
@@ -405,7 +405,7 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
                 className={`px-3 py-1.5 rounded-full text-xs font-bold transition-colors ${
                   draft.audience === a.key
                     ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+                    : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
                 }`}
               >
                 {a.label} ({audience?.[a.key] ?? 0})
@@ -415,11 +415,11 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
         </Field>
 
         {/* Actions */}
-        <div className="flex flex-wrap items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-3 pt-2 border-t-2 border-slate-900 dark:border-slate-500">
           <button
             onClick={handleSave}
             disabled={!!busy}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+            className="btn-line btn-small"
           >
             {busy === 'save' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />} Save
           </button>
@@ -430,12 +430,12 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
               value={testEmail}
               onChange={(e) => setTestEmail(e.target.value)}
               placeholder="you@example.com"
-              className="px-3 py-2 rounded-lg text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-itc-green/40"
+              className="px-3 py-2 text-sm bg-white dark:bg-slate-800 border-2 border-slate-900 dark:border-slate-500 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-itc-green/40"
             />
             <button
               onClick={handleTest}
               disabled={!!busy || !testEmail.trim()}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-bold border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors disabled:opacity-50"
+              className="btn-line btn-small"
             >
               {busy === 'test' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Mail className="w-4 h-4" />} Send test
             </button>
@@ -447,24 +447,24 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
             tone="primary"
             onConfirm={handleSend}
             disabled={!!busy || !draft.subject.trim() || reach === 0}
-            className="flex items-center gap-1.5 px-5 py-2 rounded-full text-sm font-bold bg-itc-green text-white hover:bg-emerald-700 transition-colors disabled:opacity-50"
+            className="btn-ink btn-small"
           >
             {busy === 'send' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             Send to {reach}
           </ConfirmButton>
 
-          {message && <span className="text-sm text-slate-600 dark:text-slate-300">{message}</span>}
+          {message && <span className="text-sm text-slate-700 dark:text-slate-300">{message}</span>}
         </div>
       </section>
 
       {/* Preview — the same renderer the send uses, with a stand-in recipient */}
       <section className="space-y-3">
         <div className="flex items-center gap-2">
-          <Eye className="w-4 h-4 text-itc-green" />
+          <Eye className="w-4 h-4 text-itc-basil dark:text-emerald-400" />
           <h3 className="font-bold text-slate-900 dark:text-white">Preview</h3>
-          <span className="text-xs text-slate-500 dark:text-slate-400">as Mario Rossi</span>
+          <span className="text-xs text-slate-600 dark:text-slate-300">as Mario Rossi</span>
         </div>
-        <div className="rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-[#F1F2F1]">
+        <div className="overflow-hidden border-2 border-slate-900 dark:border-slate-500 bg-[#F1F2F1]">
           <iframe
             title="Email preview"
             srcDoc={preview}
@@ -481,25 +481,25 @@ const AdminMarketing = ({ authHeaders, onUnauthorized }) => {
           <h3 className="font-bold text-slate-900 dark:text-white">Opted out ({optedOut.length})</h3>
         </div>
         {optedOut.length === 0 ? (
-          <p className="text-sm text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <Check className="w-4 h-4 text-itc-green" /> Nobody has unsubscribed.
+          <p className="text-sm text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+            <Check className="w-4 h-4 text-itc-basil dark:text-emerald-400" /> Nobody has unsubscribed.
           </p>
         ) : (
-          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800">
+          <div className="border-2 border-slate-900 dark:border-slate-500 divide-y divide-slate-100 dark:divide-slate-800">
             {optedOut.map((m) => (
               <div key={m._id} className="p-3 flex items-center justify-between gap-3 text-sm">
                 <div>
                   <div className="font-medium text-slate-900 dark:text-white">{m.firstName} {m.lastName}</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">{m.email}</div>
+                  <div className="text-xs text-slate-600 dark:text-slate-300">{m.email}</div>
                 </div>
-                <span className="text-xs text-slate-400 dark:text-slate-500">{relTime(m.marketingOptOutAt)}</span>
+                <span className="text-xs text-slate-600 dark:text-slate-400">{relTime(m.marketingOptOutAt)}</span>
               </div>
             ))}
           </div>
         )}
       </section>
 
-      <p className="text-xs text-slate-400 dark:text-slate-500 flex items-start gap-1.5">
+      <p className="text-xs text-slate-600 dark:text-slate-400 flex items-start gap-1.5">
         <Users className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
         Every campaign carries an unsubscribe link and the List-Unsubscribe headers Gmail and Apple Mail
         act on. Opting out only stops marketing — sign-in links and connect requests still go through.

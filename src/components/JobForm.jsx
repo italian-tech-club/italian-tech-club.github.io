@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Check, Eye, Gift, ImageUp, Loader2, Lock, Send, ShieldCheck } from 'lucide-react';
-import SectionEyebrow from './SectionEyebrow';
+import { AlertCircle, Check, Eye, Gift, ImageUp, Loader2, Send, ShieldCheck } from 'lucide-react';
+import { Notice } from './Page';
 import { CompanyMark, JobFacts, JobRow, JobsPageShell, VisaBadge } from './JobBits';
 import {
   VISA_OPTIONS, CATEGORY_OPTIONS, WORKPLACE_OPTIONS, TYPE_OPTIONS, SENIORITY_OPTIONS, RELATION_OPTIONS, JOB_LIMITS,
@@ -11,7 +10,6 @@ import {
 import { getCommunitySession, memberAuthHeaders } from '../lib/memberSession';
 import { jobsApi } from '../lib/jobsClient';
 import { LOGO_ACCEPT, logoFromFile } from '../lib/logoImage';
-import { fadeRise } from '../lib/motion';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 const DRAFT_KEY = 'itc_job_draft';
@@ -50,28 +48,24 @@ const fromJob = (job) => ({
   salaryMax: job.salaryMax ? String(job.salaryMax) : '',
 });
 
-const inputClass = (invalid) => `w-full rounded-xl border bg-white px-4 text-base text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:ring-2 dark:bg-slate-950 dark:text-white ${
-  invalid
-    ? 'border-red-400 focus:border-red-500 focus:ring-red-500/20'
-    : 'border-slate-200 focus:border-itc-green focus:ring-itc-green/20 dark:border-slate-700'
-}`;
+const inputClass = (invalid) => `field ${invalid ? 'field-wrong' : ''}`;
 
 const Field = ({ id, label, required = false, hint, error, counter, children }) => (
   <div>
     <div className="mb-1.5 flex items-baseline justify-between gap-3">
       <label htmlFor={id} className="text-sm font-semibold text-slate-800 dark:text-slate-200">
         {label}
-        {required ? <span className="text-itc-red" aria-hidden="true"> *</span> : <span className="font-normal text-slate-400"> (optional)</span>}
+        {required ? <span className="text-itc-red" aria-hidden="true"> *</span> : <span className="font-normal text-slate-600 dark:text-slate-300"> (optional)</span>}
       </label>
       {counter}
     </div>
     {children}
     {error ? (
-      <p id={`${id}-error`} className="mt-1.5 flex items-start gap-1.5 text-sm text-red-600 dark:text-red-400">
+      <p id={`${id}-error`} className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-itc-red dark:text-red-400">
         <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /> {error}
       </p>
     ) : hint ? (
-      <p id={`${id}-hint`} className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{hint}</p>
+      <p id={`${id}-hint`} className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{hint}</p>
     ) : null}
   </div>
 );
@@ -102,12 +96,12 @@ const LogoPicker = ({ value, company, onChange, error }) => {
   return (
     <div>
       <p className="mb-1.5 text-sm font-semibold text-slate-800 dark:text-slate-200">
-        Company logo<span className="font-normal text-slate-400"> (optional)</span>
+        Company logo<span className="font-normal text-slate-600 dark:text-slate-300"> (optional)</span>
       </p>
       <div className="flex items-center gap-4">
         <CompanyMark name={company || '?'} logo={value} size="lg" />
         <div className="flex flex-wrap items-center gap-2">
-          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-full border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition-colors focus-within:ring-2 focus-within:ring-itc-green/40 hover:border-itc-green hover:text-itc-green dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
+          <label className="btn-line focus-within:ring-2 focus-within:ring-itc-basil focus-within:ring-offset-2">
             <input
               ref={inputRef} id="companyLogo" type="file" accept={LOGO_ACCEPT} className="sr-only" disabled={busy}
               onChange={(e) => pick(e.target.files?.[0])}
@@ -117,18 +111,18 @@ const LogoPicker = ({ value, company, onChange, error }) => {
             {value ? 'Replace logo' : 'Upload logo'}
           </label>
           {value && (
-            <button type="button" onClick={() => { setProblem(''); onChange(''); }} className="min-h-[44px] rounded-full px-3 text-sm font-semibold text-slate-500 hover:text-itc-red">
+            <button type="button" onClick={() => { setProblem(''); onChange(''); }} className="min-h-[44px] rounded-full px-3 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-itc-red">
               Remove
             </button>
           )}
         </div>
       </div>
       {message ? (
-        <p id="companyLogo-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-sm text-red-600 dark:text-red-400">
+        <p id="companyLogo-error" role="alert" className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-itc-red dark:text-red-400">
           <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /> {message}
         </p>
       ) : (
-        <p id="companyLogo-hint" className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+        <p id="companyLogo-hint" className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
           PNG, JPG, SVG or WebP. It's trimmed to a small square and saved with the post. Without one, members see the company's initials.
         </p>
       )}
@@ -153,49 +147,42 @@ const PillRadios = ({ name, legend, options, value, onChange, error, required = 
             onChange={() => onChange(option.value)}
             className="peer sr-only"
           />
-          <span className="flex min-h-[44px] items-center gap-1.5 rounded-full border border-slate-200 bg-white px-4 text-sm font-medium text-slate-700 transition-colors hover:border-itc-green peer-checked:border-itc-green peer-checked:bg-itc-green peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-itc-green/60 peer-focus-visible:ring-offset-2 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:peer-focus-visible:ring-offset-slate-900">
+          <span className="pick peer-checked:bg-itc-basil peer-checked:border-itc-basil peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-itc-basil peer-focus-visible:ring-offset-2">
             {option.label}
           </span>
         </label>
       ))}
     </div>
     {error && (
-      <p id={`${name}-error`} className="mt-1.5 flex items-start gap-1.5 text-sm text-red-600 dark:text-red-400">
+      <p id={`${name}-error`} className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-itc-red dark:text-red-400">
         <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /> {error}
       </p>
     )}
   </fieldset>
 );
 
-const Section = ({ step, title, intro, children, highlight = false }) => (
-  <section className={`rounded-3xl border bg-white p-5 shadow-sm dark:bg-slate-900 sm:p-7 ${highlight ? 'border-itc-green/40 ring-1 ring-itc-green/15' : 'border-slate-200 dark:border-slate-800'}`}>
-    <div className="mb-5 flex items-start gap-3">
-      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-slate-900 font-display text-sm font-bold text-white dark:bg-white dark:text-slate-900" aria-hidden="true">
-        {step}
-      </span>
-      <div>
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white">{title}</h2>
-        {intro && <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{intro}</p>}
-      </div>
-    </div>
-    <div className="space-y-5">{children}</div>
+const Section = ({ title, intro, children }) => (
+  <section className="panel">
+    <h2 className="panel-title">{title}</h2>
+    {intro && <p className="mt-2 text-slate-700 dark:text-slate-300">{intro}</p>}
+    <div className="mt-6 space-y-6">{children}</div>
   </section>
 );
 
 const Gate = () => (
-  <motion.div variants={fadeRise} initial="hidden" animate="show" className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-10">
-    <Lock className="mx-auto h-8 w-8 text-itc-green" aria-hidden="true" />
-    <h1 className="mt-3 text-2xl font-bold text-slate-900 dark:text-white">Sign in to post a role</h1>
-    <p className="mt-2 text-slate-600 dark:text-slate-400">The job board is for members. Sign in with your email, no password needed.</p>
-    <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
-      <Link to="/community/manage" className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-slate-900 px-6 py-3 font-semibold text-white hover:bg-itc-green dark:bg-white dark:text-slate-900 dark:hover:bg-itc-green dark:hover:text-white">
-        Member sign in <ArrowRight className="h-4 w-4" aria-hidden="true" />
-      </Link>
-      <Link to="/community/join" className="inline-flex min-h-[44px] items-center rounded-full border border-slate-300 px-6 py-3 font-semibold text-slate-700 hover:border-itc-green hover:text-itc-green dark:border-slate-700 dark:text-slate-200">
-        Apply to join
-      </Link>
-    </div>
-  </motion.div>
+  <Notice
+    as="h1"
+    dish="focaccia"
+    title="Sign in to post a role"
+    actions={(
+      <>
+        <Link to="/community/manage" className="btn-ink">Member sign in</Link>
+        <Link to="/community/join" className="btn-line">Apply to join</Link>
+      </>
+    )}
+  >
+    The job board is for members. Sign in with your email, no password needed.
+  </Notice>
 );
 
 const JobForm = () => {
@@ -336,19 +323,16 @@ const JobForm = () => {
   if (phase === 'missing') {
     return (
       <JobsPageShell back={back}>
-        <div className="mx-auto max-w-xl rounded-3xl border border-slate-200 bg-white p-8 text-center dark:border-slate-800 dark:bg-slate-900">
-          <AlertCircle className="mx-auto h-8 w-8 text-itc-red" aria-hidden="true" />
-          <h1 className="mt-3 text-xl font-bold text-slate-900 dark:text-white">This post can't be edited here</h1>
-          <p className="mt-2 text-slate-600 dark:text-slate-400">{formError}</p>
-          <Link to="/community/jobs" className="mt-6 inline-flex min-h-[44px] items-center gap-2 font-semibold text-itc-green hover:underline">Go to the job board</Link>
-        </div>
+        <Notice as="h1" dish="empty" title="This post can't be edited here" actions={<Link to="/community/jobs" className="btn-ink">Go to the job board</Link>}>
+          {formError}
+        </Notice>
       </JobsPageShell>
     );
   }
   if (phase === 'loading') {
     return (
       <JobsPageShell back={back}>
-        <div className="flex items-center justify-center gap-2 py-24 text-slate-500" role="status">
+        <div className="flex items-center justify-center gap-2 py-24 text-slate-600 dark:text-slate-300" role="status">
           <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Loading…
         </div>
       </JobsPageShell>
@@ -360,28 +344,24 @@ const JobForm = () => {
   if (!liveErrors.salaryMin && !liveErrors.salaryMax) Object.assign(previewJob, { salaryMin: clean.salaryMin, salaryMax: clean.salaryMax });
 
   return (
-    <JobsPageShell back={back}>
-      <motion.header variants={fadeRise} initial="hidden" animate="show" className="mb-8 max-w-2xl sm:mb-10">
-        <SectionEyebrow className="mb-4">{editing ? 'Edit your post' : 'Post a role'}</SectionEyebrow>
-        <h1 className="text-3xl font-extrabold tracking-tight text-slate-900 [text-wrap:balance] dark:text-white sm:text-4xl">
-          {editing ? 'Update the role' : <>Help a fellow Italian <span className="bg-gradient-to-r from-itc-green to-itc-red bg-clip-text text-transparent">get hired</span></>}
-        </h1>
-        <p className="mt-3 text-base text-slate-600 dark:text-slate-400 sm:text-lg">
-          Members see the post and can message you about it. It stays up for 30 days, and you can renew it or mark it filled any time.
-        </p>
-      </motion.header>
-
+    <JobsPageShell
+      back={back}
+      compact
+      dish="focaccia"
+      title={editing ? 'Update the role' : 'Help a fellow Italian get hired'}
+      lead="Members see the post and can message you about it. It stays up for 30 days, and you can renew it or mark it filled any time."
+    >
       {restored && !editing && (
-        <p className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300" role="status">
-          <Check className="h-4 w-4 text-itc-green" aria-hidden="true" /> We restored the draft you started earlier.
+        <p className="mb-6 flex flex-wrap items-center gap-x-3 gap-y-1 border-2 border-slate-900 bg-white px-4 py-3 text-sm text-slate-700 dark:border-slate-500 dark:bg-slate-900 dark:text-slate-300" role="status">
+          <Check className="h-4 w-4 text-itc-basil dark:text-emerald-400" aria-hidden="true" /> We restored the draft you started earlier.
           <button type="button" onClick={discardDraft} className="font-semibold text-itc-red hover:underline">Start over</button>
         </p>
       )}
 
       <div className="grid gap-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:items-start">
-        <form onSubmit={submit} noValidate className="space-y-6">
+        <form onSubmit={submit} noValidate className="space-y-14">
           {submitted && shownErrors.length > 0 && (
-            <div ref={summaryRef} tabIndex={-1} role="alert" className="rounded-2xl border border-red-300 bg-red-50 p-4 outline-none focus:ring-2 focus:ring-red-400 dark:border-red-500/30 dark:bg-red-500/10 sm:p-5">
+            <div ref={summaryRef} tabIndex={-1} role="alert" className="border-2 border-red-300 bg-red-50 p-4 outline-none focus:ring-2 focus:ring-red-400 dark:border-red-500/30 dark:bg-red-500/10 sm:p-5">
               <p className="flex items-center gap-2 font-bold text-red-800 dark:text-red-300">
                 <AlertCircle className="h-5 w-5" aria-hidden="true" />
                 Fix {shownErrors.length} field{shownErrors.length === 1 ? '' : 's'} to {editing ? 'save' : 'post'}
@@ -398,8 +378,8 @@ const JobForm = () => {
             </div>
           )}
 
-          <Section step={1} title="The role">
-            <Field id="title" label="Job title" required error={errorFor('title')} counter={<span className="text-xs tabular-nums text-slate-400">{values.title.length}/{JOB_LIMITS.title}</span>}>
+          <Section title="The role">
+            <Field id="title" label="Job title" required error={errorFor('title')} counter={<span className="text-sm tabular-nums text-slate-600 dark:text-slate-300">{values.title.length}/{JOB_LIMITS.title}</span>}>
               <input
                 id="title" value={values.title} maxLength={JOB_LIMITS.title} onChange={(e) => set('title', e.target.value)} onBlur={blur('title')}
                 placeholder="Senior Backend Engineer" autoComplete="off" aria-invalid={!!errorFor('title')} aria-describedby={describedBy('title', errorFor('title'))}
@@ -432,7 +412,7 @@ const JobForm = () => {
             </Field>
           </Section>
 
-          <Section step={2} title="Where and how">
+          <Section title="Where and how">
             <PillRadios name="workplace" legend="Workplace" options={WORKPLACE_OPTIONS} value={values.workplace} onChange={(v) => { set('workplace', v); setTouched((p) => ({ ...p, workplace: true })); }} error={errorFor('workplace')} />
             <Field id="location" label="Location" required={values.workplace !== 'remote'} hint={values.workplace === 'remote' ? 'For remote roles, add any time zone or country limits.' : undefined} error={errorFor('location')}>
               <input
@@ -444,7 +424,7 @@ const JobForm = () => {
             <PillRadios name="employmentType" legend="Contract" options={TYPE_OPTIONS} value={values.employmentType} onChange={(v) => set('employmentType', v)} error={errorFor('employmentType')} />
           </Section>
 
-          <Section step={3} title="Visa" intro="The question every member on a visa asks first. Pick everything the company will do." highlight>
+          <Section title="Visa" intro="The question every member on a visa asks first. Pick everything the company will do.">
             <fieldset id="visa" tabIndex={-1} className="outline-none" aria-describedby={errorFor('visa') ? 'visa-error' : 'visa-hint'}>
               <legend className="sr-only">Visa options this role works with</legend>
               <div className="grid gap-2.5 sm:grid-cols-2">
@@ -453,15 +433,13 @@ const JobForm = () => {
                   return (
                     <label key={option.value} className="cursor-pointer">
                       <input type="checkbox" checked={checked} onChange={() => toggleVisa(option.value)} className="peer sr-only" />
-                      <span className={`flex h-full items-start gap-3 rounded-2xl border p-3.5 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-itc-green/60 peer-focus-visible:ring-offset-2 dark:peer-focus-visible:ring-offset-slate-900 ${
-                        checked ? 'border-itc-green bg-itc-green/[0.06]' : 'border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600'
-                      }`}>
-                        <span className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md border-2 transition-colors ${checked ? 'border-itc-green bg-itc-green text-white' : 'border-slate-300 dark:border-slate-600'}`} aria-hidden="true">
+                      <span className={`choice flex h-full items-start gap-3 peer-focus-visible:ring-2 peer-focus-visible:ring-itc-basil peer-focus-visible:ring-offset-2 ${checked ? 'choice-on' : ''}`}>
+                        <span className={`mt-0.5 flex h-5 w-5 flex-shrink-0 items-center justify-center border-2 transition-colors ${checked ? 'border-white' : 'border-current'}`} aria-hidden="true">
                           {checked && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
                         </span>
                         <span>
-                          <span className="block text-sm font-semibold text-slate-900 dark:text-white">{option.label}</span>
-                          <span className="mt-0.5 block text-xs leading-relaxed text-slate-500 dark:text-slate-400">{option.hint}</span>
+                          <span className="block font-bold">{option.label}</span>
+                          <span className="mt-0.5 block text-sm leading-relaxed">{option.hint}</span>
                         </span>
                       </span>
                     </label>
@@ -469,41 +447,41 @@ const JobForm = () => {
                 })}
               </div>
               {errorFor('visa') ? (
-                <p id="visa-error" className="mt-2 flex items-start gap-1.5 text-sm text-red-600 dark:text-red-400">
+                <p id="visa-error" className="mt-2 flex items-start gap-1.5 text-sm font-semibold text-itc-red dark:text-red-400">
                   <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /> {errorFor('visa')}
                 </p>
               ) : (
-                <p id="visa-hint" className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                <p id="visa-hint" className="mt-2 text-sm text-slate-600 dark:text-slate-300">
                   "No sponsorship" and "Not sure yet" can't be combined with the others.
                 </p>
               )}
             </fieldset>
           </Section>
 
-          <Section step={4} title="Pay and details">
+          <Section title="Pay and details">
             <div>
               <div className="grid gap-5 sm:grid-cols-2">
                 {['salaryMin', 'salaryMax'].map((field) => (
                   <Field key={field} id={field} label={field === 'salaryMin' ? 'Pay from' : 'Pay to'} error={errorFor(field)}>
                     <div className="relative">
-                      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true">$</span>
+                      <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-600 dark:text-slate-300" aria-hidden="true">$</span>
                       <input
                         id={field} inputMode="decimal" value={values[field]} onChange={(e) => set(field, e.target.value)} onBlur={blur(field)}
                         placeholder={field === 'salaryMin' ? '140k' : '180k'} aria-invalid={!!errorFor(field)} aria-describedby={errorFor(field) ? `${field}-error` : 'pay-hint'}
-                        className={`h-12 pl-8 tabular-nums ${inputClass(errorFor(field))}`}
+                        className={`h-12 !pl-8 tabular-nums ${inputClass(errorFor(field))}`}
                       />
                     </div>
                   </Field>
                 ))}
               </div>
-              <p id="pay-hint" className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              <p id="pay-hint" className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                 Yearly, in USD. New York City requires a pay range on job ads for NYC-based roles, and posts with one get more replies.
               </p>
             </div>
             <Field
               id="description" label="About the role" required error={errorFor('description')}
               hint="What the person will do, the team, and must-haves. Line breaks are kept."
-              counter={<span className={`text-xs tabular-nums ${values.description.length > JOB_LIMITS.description ? 'text-red-600' : 'text-slate-400'}`}>{values.description.length}/{JOB_LIMITS.description}</span>}
+              counter={<span className={`text-sm tabular-nums ${values.description.length > JOB_LIMITS.description ? 'text-red-600' : 'text-slate-600'}`}>{values.description.length}/{JOB_LIMITS.description}</span>}
             >
               <textarea
                 id="description" rows={8} value={values.description} onChange={(e) => set('description', e.target.value)} onBlur={blur('description')}
@@ -520,7 +498,7 @@ const JobForm = () => {
             </Field>
           </Section>
 
-          <Section step={5} title="You" intro="Members trust a post more when they know who's behind it.">
+          <Section title="You" intro="Members trust a post more when they know who's behind it.">
             <fieldset id="relation" tabIndex={-1} className="outline-none" aria-describedby={errorFor('relation') ? 'relation-error' : undefined}>
               <legend className="mb-2 text-sm font-semibold text-slate-800 dark:text-slate-200">
                 Your connection to the role<span className="text-itc-red" aria-hidden="true"> *</span>
@@ -533,14 +511,14 @@ const JobForm = () => {
                       onChange={() => { set('relation', option.value); setTouched((p) => ({ ...p, relation: true })); }}
                       className="peer sr-only"
                     />
-                    <span className="flex min-h-[48px] items-center rounded-xl border border-slate-200 px-4 text-sm font-medium text-slate-700 transition-colors hover:border-slate-300 peer-checked:border-itc-green peer-checked:bg-itc-green/[0.06] peer-checked:text-slate-900 peer-focus-visible:ring-2 peer-focus-visible:ring-itc-green/60 peer-focus-visible:ring-offset-2 dark:border-slate-700 dark:text-slate-300 dark:peer-checked:text-white dark:peer-focus-visible:ring-offset-slate-900">
+                    <span className="choice flex min-h-[48px] items-center font-semibold peer-checked:border-itc-basil peer-checked:bg-itc-basil peer-checked:text-white peer-focus-visible:ring-2 peer-focus-visible:ring-itc-basil peer-focus-visible:ring-offset-2">
                       {option.label}
                     </span>
                   </label>
                 ))}
               </div>
               {errorFor('relation') && (
-                <p id="relation-error" className="mt-1.5 flex items-start gap-1.5 text-sm text-red-600 dark:text-red-400">
+                <p id="relation-error" className="mt-1.5 flex items-start gap-1.5 text-sm font-semibold text-itc-red dark:text-red-400">
                   <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /> {errorFor('relation')}
                 </p>
               )}
@@ -550,30 +528,30 @@ const JobForm = () => {
               hint="Only if your employer pays you for referrals, e.g. $500 after 90 days. The company pays it; the club never handles money."
             >
               <div className="relative">
-                <Gift className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
+                <Gift className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-600 dark:text-slate-300" aria-hidden="true" />
                 <input
                   id="referralBonus" value={values.referralBonus} maxLength={JOB_LIMITS.referralBonus} onChange={(e) => set('referralBonus', e.target.value)} onBlur={blur('referralBonus')}
                   placeholder="$500 after 90 days" aria-invalid={!!errorFor('referralBonus')} aria-describedby={describedBy('referralBonus', errorFor('referralBonus'), true)}
-                  className={`h-12 pl-10 ${inputClass(errorFor('referralBonus'))}`}
+                  className={`h-12 !pl-10 ${inputClass(errorFor('referralBonus'))}`}
                 />
               </div>
             </Field>
           </Section>
 
           {formError && !shownErrors.length && (
-            <p role="alert" className="flex items-start gap-2 rounded-2xl border border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+            <p role="alert" className="flex items-start gap-2 border-2 border-red-300 bg-red-50 px-4 py-3 text-sm font-medium text-red-800 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
               <AlertCircle className="mt-0.5 h-4 w-4 flex-shrink-0" aria-hidden="true" /> {formError}
             </p>
           )}
 
           <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
-            <Link to={back.to} className="inline-flex min-h-[44px] items-center justify-center rounded-full px-5 text-sm font-semibold text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
+            <Link to={back.to} className="inline-flex min-h-[44px] items-center justify-center rounded-full px-5 text-sm font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white">
               Cancel
             </Link>
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-itc-green px-7 text-base font-semibold text-white shadow-lg shadow-itc-green/25 transition-[background-color,transform] hover:bg-emerald-700 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
+              className="btn-ink"
             >
               {saving ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Send className="h-5 w-5" aria-hidden="true" />}
               {saving ? (editing ? 'Saving…' : 'Posting…') : (editing ? 'Save changes' : 'Post the role')}
@@ -582,31 +560,31 @@ const JobForm = () => {
         </form>
 
         <aside aria-label="Preview" className="lg:sticky lg:top-6">
-          <p className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-[0.15em] text-slate-500 dark:text-slate-400">
+          <p className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-600 dark:text-slate-300">
             <Eye className="h-4 w-4" aria-hidden="true" /> How members see it
           </p>
           <JobRow job={previewJob} preview />
-          <div className="mt-4 rounded-3xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="mt-4 border-2 border-slate-900 bg-white p-5 dark:border-slate-500 dark:bg-slate-900">
             <JobFacts job={previewJob} />
-            <div className="mt-4 rounded-2xl border border-itc-green/25 bg-itc-green/[0.05] p-4">
+            <div className="mt-4 border-t-2 border-slate-900 pt-4 dark:border-slate-500">
               <p className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-                <ShieldCheck className="h-4 w-4 text-itc-green" aria-hidden="true" /> Visa
+                <ShieldCheck className="h-4 w-4 text-itc-basil dark:text-emerald-400" aria-hidden="true" /> Visa
               </p>
               {values.visa.length ? (
                 <ul className="mt-3 space-y-2">
                   {values.visa.map((value) => (
                     <li key={value} className="flex flex-col items-start gap-1">
                       <VisaBadge value={value} />
-                      <span className="text-xs text-slate-500 dark:text-slate-400">{labelOf(VISA_OPTIONS, value, 'hint')}</span>
+                      <span className="text-sm text-slate-600 dark:text-slate-300">{labelOf(VISA_OPTIONS, value, 'hint')}</span>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-sm text-slate-400">Pick the visa options in step 3.</p>
+                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">Pick the visa options in the form.</p>
               )}
             </div>
             {values.description.trim() && (
-              <p className="mt-4 line-clamp-6 whitespace-pre-line text-sm leading-relaxed text-slate-600 dark:text-slate-400">{values.description.trim()}</p>
+              <p className="mt-4 line-clamp-6 whitespace-pre-line text-sm leading-relaxed text-slate-700 dark:text-slate-300">{values.description.trim()}</p>
             )}
           </div>
         </aside>

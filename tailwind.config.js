@@ -10,6 +10,8 @@ export default {
       colors: {
         itc: {
           green: '#009246',
+          // The flat green of the pages: dark enough for white text on it.
+          basil: '#00803d',
           red: '#CE2B37',
           white: '#F1F2F1',
         },

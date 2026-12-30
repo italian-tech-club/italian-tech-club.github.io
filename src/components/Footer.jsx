@@ -14,7 +14,7 @@ const chapters = [
 
 const Footer = () => {
   return (
-    <footer className="bg-slate-950 text-slate-400 py-16 border-t border-white/10">
+    <footer className="bg-slate-950 text-slate-300 py-16 border-t border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex flex-col lg:flex-row justify-between items-start gap-12">
           
@@ -28,14 +28,14 @@ const Footer = () => {
             </div>
             <span className="font-bold text-white tracking-tight">ITC NYC</span>
             </div>
-            <p className="text-sm text-slate-500 max-w-xs leading-relaxed">
+            <p className="text-sm text-slate-300 max-w-xs leading-relaxed">
               Connecting Italian professionals in the world's most vibrant tech ecosystem.
             </p>
           </div>
 
           {/* Chapters Grid */}
           <div className="flex-1 w-full lg:w-auto">
-            <h3 className="text-sm font-semibold text-slate-200 uppercase tracking-wider mb-6">Our Chapters</h3>
+            <h3 className="mb-6 text-lg font-bold text-white">Our chapters</h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-y-4 gap-x-8">
               {chapters.map((city) => (
                 <a
@@ -54,13 +54,13 @@ const Footer = () => {
           </div>
           
         {/* Copyright */}
-        <div className="mt-16 pt-8 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-4 text-sm opacity-60">
+        <div className="mt-16 pt-8 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-4 text-sm">
           <div>
             &copy; {new Date().getFullYear()} Italian Tech Club. All rights reserved.
           </div>
           <div className="flex items-center gap-6">
-            <Link to="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
-            <Link to="/terms" className="hover:text-white transition-colors">Terms of Service</Link>
+            <Link to="/privacy" className="hover:text-white transition-colors">Privacy policy</Link>
+            <Link to="/terms" className="hover:text-white transition-colors">Terms of service</Link>
           </div>
         </div>
       </div>

@@ -15,7 +15,6 @@ import {
   Check,
 } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
-import SectionEyebrow from './SectionEyebrow';
 import I4Logo from './I4Logo';
 import { fadeRise, staggerContainer, VIEWPORT } from '../lib/motion';
 
@@ -125,11 +124,11 @@ const I4Page = () => {
   }, []);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-slate-50 transition-colors duration-300 dark:bg-slate-950">
+    <div className="relative min-h-screen overflow-hidden bg-white transition-colors duration-300 dark:bg-slate-950">
       <div className="absolute left-6 right-6 top-6 z-20 flex items-center justify-between">
         <Link
           to="/"
-          className="rounded-full border border-slate-200 bg-white/80 p-3 text-slate-600 shadow-sm backdrop-blur-sm transition-all hover:text-itc-green hover:shadow-md dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-itc-green"
+          className="rounded-full border border-slate-200 bg-white/80 p-3 text-slate-600 backdrop-blur-sm transition-all hover:text-itc-green hover:shadow-md dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400 dark:hover:text-itc-green"
           aria-label="Italian Tech Club homepage"
         >
           <Home className="h-5 w-5" />
@@ -137,25 +136,18 @@ const I4Page = () => {
         <ThemeToggle className="shadow-sm hover:shadow-md" />
       </div>
 
-      {/* Green, red, purple — the two identities in the background wash */}
-      <div className="pointer-events-none absolute inset-0 z-0">
-        <div className="absolute -left-40 -top-40 h-[40rem] w-[40rem] rounded-full bg-itc-green/8 blur-3xl dark:bg-itc-green/10" />
-        <div className="absolute -right-40 top-1/4 h-[40rem] w-[40rem] rounded-full bg-i3-purple/10 blur-3xl dark:bg-i3-purpleLit/10" />
-        <div className="absolute -left-32 top-2/3 h-[36rem] w-[36rem] rounded-full bg-itc-red/8 blur-3xl dark:bg-itc-red/10" />
-      </div>
-
       <div className="relative z-10 mx-auto max-w-5xl px-4 pb-20 pt-24 sm:px-6">
         {/* Hero */}
         <motion.header variants={fadeRise} initial="hidden" animate="show">
-          <SectionEyebrow className="mb-6">Collaboration proposal</SectionEyebrow>
+          <p className="mb-6 text-lg font-bold text-slate-900 dark:text-white">Collaboration proposal</p>
 
           {/* Each wordmark on its own ground — neither brand gets restyled */}
           <div className="mb-10 flex flex-wrap items-center gap-4">
-            <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white px-6 py-4 shadow-sm dark:border-slate-700">
+            <div className="flex items-center justify-center border border-slate-200 bg-white px-6 py-4 dark:border-slate-700">
               <img src="/logo.png" alt="Italian Tech Club" className="h-8 w-auto object-contain sm:h-9" />
             </div>
             <span className="font-display text-2xl font-bold text-slate-300 dark:text-slate-600">×</span>
-            <div className="flex items-center justify-center rounded-2xl bg-slate-900 px-6 py-4 shadow-sm dark:bg-black">
+            <div className="flex items-center justify-center bg-slate-900 px-6 py-4 dark:bg-black">
               <img
                 src="/images/i4/i3nyc.svg"
                 alt="I³/NYC — Italian Innovators Initiative"
@@ -187,7 +179,7 @@ const I4Page = () => {
             {['New York City', 'Pilot proposed for Q4 2026', 'I⁴ is a working name'].map((chip) => (
               <span
                 key={chip}
-                className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                className="rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
               >
                 {chip}
               </span>
@@ -255,7 +247,7 @@ const I4Page = () => {
             initial="hidden"
             whileInView="show"
             viewport={VIEWPORT}
-            className="mt-6 rounded-3xl bg-slate-900 p-6 text-white dark:bg-black sm:p-8"
+            className="mt-6 bg-slate-900 p-6 text-white dark:bg-black sm:p-8"
           >
             <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">The gap we would close</p>
             <p className="mt-3 max-w-3xl text-base leading-relaxed text-slate-300">
@@ -290,7 +282,7 @@ const I4Page = () => {
               <motion.div
                 key={name}
                 variants={fadeRise}
-                className="group relative overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 transition-[border-color,transform] duration-300 ease-out-quint hover:-translate-y-1 hover:border-i3-purple/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-i3-purpleLit/40"
+                className="group relative overflow-hidden border border-slate-200 bg-white p-6 transition-[border-color,transform] duration-300 ease-out-quint hover:-translate-y-1 hover:border-i3-purple/40 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-i3-purpleLit/40"
               >
                 <div className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-itc-green via-i3-purple to-itc-red transition-transform duration-500 ease-out-quint group-hover:scale-x-100" />
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-slate-900 text-white transition-colors duration-300 group-hover:bg-i3-purple dark:bg-white dark:text-slate-900 dark:group-hover:bg-i3-purpleLit dark:group-hover:text-white">
@@ -326,7 +318,7 @@ const I4Page = () => {
               <motion.div
                 key={title}
                 variants={fadeRise}
-                className="flex items-start gap-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
+                className="flex items-start gap-4 border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
               >
                 <Icon className="mt-0.5 h-5 w-5 flex-shrink-0 text-i3-purple dark:text-i3-purpleLit" />
                 <div>

@@ -1,40 +1,14 @@
 import React, { useState, useRef } from 'react';
-import { motion } from 'framer-motion';
 import { Link } from 'react-router-dom';
-import {
-  Upload,
-  User,
-  Linkedin,
-  ArrowRight,
-  Check,
-  AlertCircle,
-  X,
-  Image as ImageIcon,
-  Home,
-  Briefcase,
-  Sparkles,
-} from 'lucide-react';
+import { Upload, Linkedin, Check, AlertCircle, X } from 'lucide-react';
 import ImageCropper from './ImageCropper';
-import ThemeToggle from './ThemeToggle';
+import Page, { Notice } from './Page';
 import { MEMBER_FORM_URL } from '../config';
 import { ROLE_OPTIONS, LOOKING_FOR_OPTIONS } from '../lib/communityOptions';
 
 const PROFILE_PIC_SIZE = 800;
 const MAX_FILE_SIZE_MB = 5;
 const API_URL = import.meta.env.VITE_API_URL || '';
-
-const container = {
-  hidden: { opacity: 0 },
-  show: {
-    opacity: 1,
-    transition: { staggerChildren: 0.1, delayChildren: 0.2 },
-  },
-};
-
-const item = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.5, ease: 'easeOut' } },
-};
 
 const CommunityJoin = () => {
   const [formData, setFormData] = useState({
@@ -200,55 +174,30 @@ const CommunityJoin = () => {
     }
   };
 
-  const inputClasses = (field) => `w-full px-4 py-3 rounded-xl border bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder:text-slate-400 ${
-    errors[field] ? 'border-red-300 bg-red-50 dark:bg-red-900/20' : 'border-slate-200 dark:border-slate-700'
-  } focus:border-itc-green focus:ring-2 focus:ring-itc-green/20 outline-none transition-all`;
+  const inputClasses = (field) => `field ${errors[field] ? 'field-wrong' : ''}`;
 
   if (submitSuccess) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center px-4 transition-colors duration-300">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className="max-w-md w-full bg-white dark:bg-slate-900 rounded-3xl p-10 shadow-xl text-center"
-        >
-          <div className="w-20 h-20 bg-itc-green/10 dark:bg-itc-green/20 rounded-full flex items-center justify-center mx-auto mb-6">
-            <Check className="w-10 h-10 text-itc-green" />
-          </div>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-4">Almost There! 📬</h2>
-          <p className="text-slate-600 dark:text-slate-400 mb-6">
-            Check your email and click the verification link. Our team then reviews your profile — you'll go live once it's approved.
+      <Page tone="green">
+        <Notice as="h1" title="Almost there" actions={<Link to="/community" className="btn-ink">Meet the community</Link>}>
+          <p>Check your email and click the verification link. Our team then reviews your profile, and you go live once it's approved.</p>
+          <p className="mt-4">
+            Haven't filled in the membership application yet?{' '}
+            <a href={MEMBER_FORM_URL} target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">Complete it here</a>.
+            It speeds up approval.
           </p>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-8">
-            Haven't filled the membership application yet?{' '}
-            <a href={MEMBER_FORM_URL} target="_blank" rel="noopener noreferrer" className="text-itc-green font-medium hover:underline">
-              Complete it here
-            </a>{' '}— it speeds up approval.
-          </p>
-          <Link
-            to="/community"
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors"
-          >
-            Meet the Community <ArrowRight className="w-4 h-4" />
-          </Link>
-        </motion.div>
-      </div>
+        </Notice>
+      </Page>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 relative overflow-hidden transition-colors duration-300">
-      {/* Top Controls */}
-      <div className="absolute top-6 left-6 right-6 flex justify-between items-center z-20">
-        <Link
-          to="/"
-          className="p-3 rounded-full bg-white/80 dark:bg-slate-900/80 backdrop-blur-sm border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-itc-green dark:hover:text-itc-green transition-all shadow-sm hover:shadow-md"
-        >
-          <Home className="w-5 h-5" />
-        </Link>
-        <ThemeToggle className="shadow-sm hover:shadow-md" />
-      </div>
-
+    <Page
+      tone="green"
+      dish="tiramisu"
+      title="Join the community"
+      lead="Create your member profile so others in the club can find you and connect on LinkedIn."
+    >
       {/* Image Cropper Modal */}
       {showCropper && selectedFile && (
         <ImageCropper
@@ -259,61 +208,33 @@ const CommunityJoin = () => {
         />
       )}
 
-      {/* Background Effects */}
-      <div className="absolute inset-0 z-0 pointer-events-none">
-        <div className="absolute -top-40 -left-40 w-[40rem] h-[40rem] bg-itc-green/8 dark:bg-itc-green/10 rounded-full blur-3xl" />
-        <div className="absolute top-1/3 -right-40 w-[40rem] h-[40rem] bg-itc-red/8 dark:bg-itc-red/10 rounded-full blur-3xl" />
-      </div>
 
-      <div className="relative z-10 max-w-3xl mx-auto px-4 pt-20 pb-12 sm:py-20">
-        {/* Header */}
-        <motion.div
-          variants={container}
-          initial="hidden"
-          animate="show"
-          className="text-center mb-12"
-        >
-          <motion.div variants={item} className="inline-flex items-center gap-2 py-1.5 px-4 rounded-full bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 text-sm font-medium mb-6 border border-slate-200 dark:border-slate-800 shadow-sm">
-            <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-itc-green opacity-75"></span>
-              <span className="relative inline-flex rounded-full h-2 w-2 bg-itc-green"></span>
-            </span>
-            Italian Tech Club NYC
-          </motion.div>
-
-          <motion.h1 variants={item} className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white mb-4 tracking-tight">
-            Join the
-            <span className="bg-clip-text text-transparent bg-gradient-to-r from-itc-green to-itc-red"> Community</span>
-          </motion.h1>
-
-          <motion.p variants={item} className="text-lg text-slate-600 dark:text-slate-400 max-w-xl mx-auto">
-            Create your member profile so others in the Italian Tech Club can find you and connect on LinkedIn.
-          </motion.p>
-
+      <div className="grid items-start gap-14 lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:gap-20">
+        <aside className="lg:sticky lg:top-8">
           {refCode && (
-            <motion.div variants={item} className="mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-itc-green/10 border border-itc-green/20 text-itc-green text-sm font-medium">
-              <Check className="w-4 h-4" /> You've been invited by a member — your application is fast-tracked.
-            </motion.div>
+            <p className="mb-8 flex items-start gap-2 bg-[#ffd23f] p-4 font-semibold text-slate-900">
+              <Check className="mt-0.5 h-5 w-5 flex-shrink-0" /> A member invited you, so your application is fast-tracked.
+            </p>
           )}
 
-          <motion.div variants={item} className="mt-8 max-w-xl mx-auto text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 shadow-sm">
-            <p className="text-sm font-bold text-slate-900 dark:text-white mb-3">How joining works</p>
-            <ol className="space-y-2 text-sm text-slate-600 dark:text-slate-400 list-decimal list-inside">
+          <div className="panel">
+            <h2 className="panel-title mb-5">How joining works</h2>
+            <ol className="list-inside list-decimal space-y-2 text-lg">
               <li>Complete the ITC membership application form.</li>
               <li>Create your profile below and verify your email.</li>
-              <li>Our team reviews and approves — then you're live.</li>
+              <li>Our team reviews it, and you're live.</li>
             </ol>
             <a
               href={MEMBER_FORM_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="mt-4 inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-itc-green text-white text-sm font-semibold hover:bg-itc-red transition-colors"
+              className="btn-ink btn-small mt-4"
             >
-              Open Membership Form <ArrowRight className="w-4 h-4" />
+              Open the membership form
             </a>
 
             {/* First blocker: confirm the membership form is done before applying */}
-            <div className={`mt-5 rounded-xl border p-4 ${errors.membershipFormCompleted ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-900/20 error-field' : 'border-slate-200 dark:border-slate-700'}`}>
+            <div className={`mt-5 border-2 p-4 ${errors.membershipFormCompleted ? 'border-red-300 bg-red-50 dark:border-red-800 dark:bg-red-900/20 error-field' : 'border-slate-900 dark:border-slate-500'}`}>
               <label className="flex items-start gap-3 cursor-pointer">
                 <input
                   type="checkbox"
@@ -322,43 +243,39 @@ const CommunityJoin = () => {
                     setFormData(prev => ({ ...prev, membershipFormCompleted: e.target.checked }));
                     if (errors.membershipFormCompleted) setErrors(prev => ({ ...prev, membershipFormCompleted: null }));
                   }}
-                  className="mt-0.5 w-5 h-5 flex-shrink-0 rounded border-slate-300 dark:border-slate-600 text-itc-green focus:ring-itc-green/30 accent-itc-green"
+                  className="mt-0.5 w-5 h-5 flex-shrink-0 rounded border-slate-900 dark:border-slate-500 text-itc-basil dark:text-emerald-400 focus:ring-itc-green/30 accent-itc-green"
                 />
                 <span className="text-sm text-slate-700 dark:text-slate-300">
                   I've already completed the membership application form above. *
                 </span>
               </label>
               {errors.membershipFormCompleted && (
-                <p className="mt-2 text-sm text-red-500 flex items-center gap-1">
+                <p className="mt-2 text-sm font-semibold text-itc-red dark:text-red-400 flex items-center gap-1">
                   <AlertCircle className="w-4 h-4" /> {errors.membershipFormCompleted}
                 </p>
               )}
             </div>
 
-            <p className="mt-4 text-xs text-slate-500 dark:text-slate-400">
+            <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">
               Already a member?{' '}
-              <Link to="/community/manage" className="text-itc-green font-medium hover:underline">
+              <Link to="/community/manage" className="text-itc-basil dark:text-emerald-400 font-medium hover:underline">
                 Claim your existing profile
               </Link>{' '}instead.
             </p>
-          </motion.div>
-        </motion.div>
+          </div>
+        </aside>
 
         {/* Form */}
-        <motion.form
+        <form
           onSubmit={handleSubmit}
-          variants={container}
-          initial="hidden"
-          animate="show"
-          className="space-y-8"
+          className="space-y-14"
         >
           {/* Profile Picture */}
-          <motion.div variants={item} className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-slate-800">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
-              <ImageIcon className="w-5 h-5 text-itc-green" />
-              Profile Picture
+          <div className="panel">
+            <h2 className="panel-title mb-2">
+              Your photo
             </h2>
-            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
+            <p className="text-slate-600 dark:text-slate-300 text-sm mb-6">
               Upload a clear photo of yourself. Minimum {PROFILE_PIC_SIZE}x{PROFILE_PIC_SIZE}px, max {MAX_FILE_SIZE_MB}MB.
             </p>
 
@@ -368,21 +285,21 @@ const CommunityJoin = () => {
                   <img
                     src={formData.profilePicPreview}
                     alt="Profile preview"
-                    className="w-full h-full object-cover rounded-2xl border-4 border-itc-green/20"
+                    className="w-full h-full object-cover "
                   />
                   <button
                     type="button"
                     onClick={removeProfilePic}
-                    className="absolute -top-2 -right-2 w-8 h-8 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors shadow-lg"
+                    className="absolute -top-2 -right-2 w-8 h-8 bg-red-500 text-white rounded-full flex items-center justify-center hover:bg-red-600 transition-colors"
                   >
                     <X className="w-4 h-4" />
                   </button>
                 </div>
               ) : (
-                <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl cursor-pointer hover:border-itc-green dark:hover:border-itc-green hover:bg-itc-green/5 dark:hover:bg-itc-green/10 transition-all">
-                  <Upload className="w-10 h-10 text-slate-400 mb-3" />
-                  <span className="text-slate-600 dark:text-slate-300 font-medium">Click to upload</span>
-                  <span className="text-slate-400 text-sm mt-1">PNG, JPG up to {MAX_FILE_SIZE_MB}MB</span>
+                <label className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed border-slate-900 dark:border-slate-500 cursor-pointer hover:border-itc-green dark:hover:border-itc-green hover:bg-itc-green/5 dark:hover:bg-itc-green/10 transition-colors">
+                  <Upload className="w-10 h-10 text-slate-600 dark:text-slate-300 mb-3" />
+                  <span className="text-slate-700 dark:text-slate-300 font-medium">Click to upload</span>
+                  <span className="text-slate-600 dark:text-slate-300 text-sm mt-1">PNG, JPG up to {MAX_FILE_SIZE_MB}MB</span>
                   <input
                     ref={fileInputRef}
                     type="file"
@@ -393,23 +310,22 @@ const CommunityJoin = () => {
                 </label>
               )}
               {errors.profilePic && (
-                <p className="mt-3 text-sm text-red-500 text-center flex items-center justify-center gap-1">
+                <p className="mt-3 text-sm font-semibold text-itc-red dark:text-red-400 text-center flex items-center justify-center gap-1">
                   <AlertCircle className="w-4 h-4" /> {errors.profilePic}
                 </p>
               )}
             </div>
-          </motion.div>
+          </div>
 
           {/* Basic Info */}
-          <motion.div variants={item} className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-slate-800">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
-              <User className="w-5 h-5 text-itc-green" />
-              About You
+          <div className="panel">
+            <h2 className="panel-title mb-6">
+              About you
             </h2>
 
             <div className="grid sm:grid-cols-2 gap-4 mb-4">
               <div className={errors.firstName ? 'error-field' : ''}>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">First Name *</label>
+                <label className="mb-2 block font-semibold">First name *</label>
                 <input
                   type="text"
                   name="firstName"
@@ -418,11 +334,11 @@ const CommunityJoin = () => {
                   className={inputClasses('firstName')}
                   placeholder="Mario"
                 />
-                {errors.firstName && <p className="mt-1 text-sm text-red-500">{errors.firstName}</p>}
+                {errors.firstName && <p className="mt-1 text-sm font-semibold text-itc-red dark:text-red-400">{errors.firstName}</p>}
               </div>
 
               <div className={errors.lastName ? 'error-field' : ''}>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Last Name *</label>
+                <label className="mb-2 block font-semibold">Last name *</label>
                 <input
                   type="text"
                   name="lastName"
@@ -431,12 +347,12 @@ const CommunityJoin = () => {
                   className={inputClasses('lastName')}
                   placeholder="Rossi"
                 />
-                {errors.lastName && <p className="mt-1 text-sm text-red-500">{errors.lastName}</p>}
+                {errors.lastName && <p className="mt-1 text-sm font-semibold text-itc-red dark:text-red-400">{errors.lastName}</p>}
               </div>
             </div>
 
             <div className={`mb-4 ${errors.email ? 'error-field' : ''}`}>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Email *</label>
+              <label className="mb-2 block font-semibold">Email *</label>
               <input
                 type="email"
                 name="email"
@@ -445,14 +361,14 @@ const CommunityJoin = () => {
                 className={inputClasses('email')}
                 placeholder="mario@example.com"
               />
-              <p className="mt-1 text-xs text-slate-400">Never shown publicly — only used to manage your profile.</p>
-              {errors.email && <p className="mt-1 text-sm text-red-500">{errors.email}</p>}
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">Never shown publicly — only used to manage your profile.</p>
+              {errors.email && <p className="mt-1 text-sm font-semibold text-itc-red dark:text-red-400">{errors.email}</p>}
             </div>
 
             <div className={errors.linkedIn ? 'error-field' : ''}>
               <label className="flex items-center gap-1.5 text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
                 <Linkedin className="w-4 h-4 text-[#0A66C2]" />
-                LinkedIn Profile *
+                LinkedIn profile *
               </label>
               <input
                 type="text"
@@ -462,20 +378,19 @@ const CommunityJoin = () => {
                 className={inputClasses('linkedIn')}
                 placeholder="linkedin.com/in/yourprofile"
               />
-              {errors.linkedIn && <p className="mt-1 text-sm text-red-500">{errors.linkedIn}</p>}
+              {errors.linkedIn && <p className="mt-1 text-sm font-semibold text-itc-red dark:text-red-400">{errors.linkedIn}</p>}
             </div>
-          </motion.div>
+          </div>
 
           {/* Professional Info */}
-          <motion.div variants={item} className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-slate-800">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-6 flex items-center gap-2">
-              <Briefcase className="w-5 h-5 text-itc-green" />
-              What You Do
+          <div className="panel">
+            <h2 className="panel-title mb-6">
+              What you do
             </h2>
 
             <div className="grid sm:grid-cols-2 gap-4 mb-4">
               <div className={errors.profession ? 'error-field' : ''}>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Profession *</label>
+                <label className="mb-2 block font-semibold">Profession *</label>
                 <input
                   type="text"
                   name="profession"
@@ -484,11 +399,11 @@ const CommunityJoin = () => {
                   className={inputClasses('profession')}
                   placeholder="Software Engineer, Product Manager, Founder..."
                 />
-                {errors.profession && <p className="mt-1 text-sm text-red-500">{errors.profession}</p>}
+                {errors.profession && <p className="mt-1 text-sm font-semibold text-itc-red dark:text-red-400">{errors.profession}</p>}
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Company</label>
+                <label className="mb-2 block font-semibold">Company</label>
                 <input
                   type="text"
                   name="company"
@@ -501,7 +416,7 @@ const CommunityJoin = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">Bio</label>
+              <label className="mb-2 block font-semibold">Bio</label>
               <textarea
                 name="bio"
                 value={formData.bio}
@@ -511,24 +426,23 @@ const CommunityJoin = () => {
                 maxLength={500}
                 className={`${inputClasses('bio')} resize-none`}
               />
-              <p className="text-xs text-slate-400 text-right mt-1">
+              <p className="text-sm text-slate-600 dark:text-slate-300 text-right mt-1">
                 {formData.bio.length}/500
               </p>
             </div>
-          </motion.div>
+          </div>
 
           {/* Community Signals */}
-          <motion.div variants={item} className="bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-100 dark:border-slate-800">
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mb-2 flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-itc-green" />
-              Community Signals
+          <div className="panel">
+            <h2 className="panel-title mb-2">
+              How members find you
             </h2>
-            <p className="text-slate-500 dark:text-slate-400 text-sm mb-6">
+            <p className="text-slate-600 dark:text-slate-300 text-sm mb-6">
               Optional, but this is how members find each other — pick what fits and what you're after.
             </p>
 
             <div className="mb-6">
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">I am a...</label>
+              <label className="mb-3 block font-semibold">I am a...</label>
               <div className="flex flex-wrap gap-2">
                 {ROLE_OPTIONS.map((option) => {
                   const active = formData.roles.includes(option.value);
@@ -537,11 +451,7 @@ const CommunityJoin = () => {
                       key={option.value}
                       type="button"
                       onClick={() => toggleIn('roles')(option.value)}
-                      className={`px-3.5 py-2 rounded-full text-sm font-medium border transition-colors ${
-                        active
-                          ? 'bg-itc-green text-white border-itc-green'
-                          : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-itc-green hover:text-itc-green'
-                      }`}
+                      className={`pick ${active ? 'pick-on' : ''}`}
                     >
                       {option.label}
                     </button>
@@ -551,7 +461,7 @@ const CommunityJoin = () => {
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-3">I'm looking for...</label>
+              <label className="mb-3 block font-semibold">I'm looking for...</label>
               <div className="flex flex-wrap gap-2">
                 {LOOKING_FOR_OPTIONS.map((option) => {
                   const active = formData.lookingFor.includes(option.value);
@@ -560,11 +470,7 @@ const CommunityJoin = () => {
                       key={option.value}
                       type="button"
                       onClick={() => toggleIn('lookingFor')(option.value)}
-                      className={`px-3.5 py-2 rounded-full text-sm font-medium border transition-colors ${
-                        active
-                          ? 'bg-itc-green text-white border-itc-green'
-                          : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-itc-green hover:text-itc-green'
-                      }`}
+                      className={`pick ${active ? 'pick-on' : ''}`}
                     >
                       {option.label}
                     </button>
@@ -572,10 +478,10 @@ const CommunityJoin = () => {
                 })}
               </div>
             </div>
-          </motion.div>
+          </div>
 
           {/* Terms & privacy consent */}
-          <motion.div variants={item} className={`bg-white dark:bg-slate-900 rounded-2xl p-6 sm:p-8 shadow-sm border ${errors.agreedToTerms ? 'border-red-300 dark:border-red-800 error-field' : 'border-slate-100 dark:border-slate-800'}`}>
+          <div className={`slab p-5 ${errors.agreedToTerms ? 'border-red-300 dark:border-red-800 error-field' : 'border-slate-900 dark:border-slate-500'}`}>
             <label className="flex items-start gap-3 cursor-pointer">
               <input
                 type="checkbox"
@@ -584,31 +490,31 @@ const CommunityJoin = () => {
                   setFormData(prev => ({ ...prev, agreedToTerms: e.target.checked }));
                   if (errors.agreedToTerms) setErrors(prev => ({ ...prev, agreedToTerms: null }));
                 }}
-                className="mt-0.5 w-5 h-5 flex-shrink-0 rounded border-slate-300 dark:border-slate-600 text-itc-green focus:ring-itc-green/30 accent-itc-green"
+                className="mt-0.5 w-5 h-5 flex-shrink-0 rounded border-slate-900 dark:border-slate-500 text-itc-basil dark:text-emerald-400 focus:ring-itc-green/30 accent-itc-green"
               />
               <span className="text-sm text-slate-700 dark:text-slate-300">
                 I am 13 or older and agree to the{' '}
-                <Link to="/terms" target="_blank" className="text-itc-green font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+                <Link to="/terms" target="_blank" className="text-itc-basil dark:text-emerald-400 font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
                   Terms of Service
                 </Link>{' '}and{' '}
-                <Link to="/privacy" target="_blank" className="text-itc-green font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
+                <Link to="/privacy" target="_blank" className="text-itc-basil dark:text-emerald-400 font-medium hover:underline" onClick={(e) => e.stopPropagation()}>
                   Privacy Policy
                 </Link>. *
               </span>
             </label>
             {errors.agreedToTerms && (
-              <p className="mt-3 text-sm text-red-500 flex items-center gap-1">
+              <p className="mt-3 text-sm font-semibold text-itc-red dark:text-red-400 flex items-center gap-1">
                 <AlertCircle className="w-4 h-4" /> {errors.agreedToTerms}
               </p>
             )}
-          </motion.div>
+          </div>
 
           {/* Submit */}
-          <motion.div variants={item} className="pt-4">
+          <div className="pt-4">
             <button
               type="submit"
               disabled={isSubmitting}
-              className="w-full py-4 rounded-2xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-lg hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-all flex items-center justify-center gap-3 shadow-xl hover:shadow-2xl disabled:opacity-70 disabled:cursor-not-allowed"
+              className="btn-ink w-full"
             >
               {isSubmitting ? (
                 <>
@@ -617,26 +523,25 @@ const CommunityJoin = () => {
                 </>
               ) : (
                 <>
-                  Create Your Profile
-                  <ArrowRight className="w-5 h-5" />
+                  Create your profile
                 </>
               )}
             </button>
 
             {submitError && (
-              <div className="mt-4 p-4 rounded-xl bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm flex items-start gap-2">
+              <div className="mt-4 p-4 bg-red-50 dark:bg-red-900/20 border-2 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 text-sm flex items-start gap-2">
                 <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
                 <span>{submitError}</span>
               </div>
             )}
 
-            <p className="text-center text-sm text-slate-500 dark:text-slate-400 mt-4">
+            <p className="text-center text-sm text-slate-600 dark:text-slate-300 mt-4">
               By submitting, your name, photo, profession, bio, and LinkedIn will be visible on the community page.
             </p>
-          </motion.div>
-        </motion.form>
+          </div>
+        </form>
       </div>
-    </div>
+    </Page>
   );
 };
 

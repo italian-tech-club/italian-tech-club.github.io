@@ -16,9 +16,9 @@ const FILTERS = [
 
 const statusOf = (job) => {
   if (job.status === 'removed') return { label: 'Taken down', tone: 'bg-itc-red/10 text-itc-red' };
-  if (job.status === 'closed') return { label: 'Filled', tone: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' };
-  if (!job.live) return { label: 'Expired', tone: 'bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400' };
-  return { label: `Live · ${daysLeft(job.expiresAt)}d left`, tone: 'bg-itc-green/10 text-itc-green' };
+  if (job.status === 'closed') return { label: 'Filled', tone: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' };
+  if (!job.live) return { label: 'Expired', tone: 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300' };
+  return { label: `Live · ${daysLeft(job.expiresAt)}d left`, tone: 'bg-itc-green/10 text-itc-basil dark:text-emerald-400' };
 };
 
 const formatDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -67,7 +67,7 @@ const AdminJobs = ({ authHeaders, onUnauthorized }) => {
   };
 
   if (!jobs && !error) {
-    return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-slate-400" /></div>;
+    return <div className="flex justify-center py-20"><Loader2 className="h-8 w-8 animate-spin text-slate-600 dark:text-slate-300" /></div>;
   }
 
   const active = FILTERS.find((f) => f.key === filter);
@@ -83,10 +83,10 @@ const AdminJobs = ({ authHeaders, onUnauthorized }) => {
               type="button"
               aria-pressed={filter === f.key}
               onClick={() => setFilter(f.key)}
-              className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
+              className={`rounded-full border-2 px-3.5 py-1.5 text-sm font-medium transition-colors ${
                 filter === f.key
-                  ? 'border-itc-green bg-itc-green text-white'
-                  : 'border-slate-200 bg-white text-slate-600 hover:border-itc-green hover:text-itc-green dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                  ? 'border-itc-basil bg-itc-basil text-white'
+                  : 'border-slate-900 bg-white text-slate-700 hover:border-itc-green hover:text-itc-green dark:border-slate-500 dark:bg-slate-800 dark:text-slate-300'
               }`}
             >
               {f.label}
@@ -94,19 +94,19 @@ const AdminJobs = ({ authHeaders, onUnauthorized }) => {
             </button>
           ))}
         </div>
-        <button type="button" onClick={load} className="flex items-center gap-1.5 text-sm font-semibold text-slate-500 hover:text-itc-green">
+        <button type="button" onClick={load} className="flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-itc-green">
           <RefreshCw className="h-4 w-4" /> Refresh
         </button>
       </div>
 
       {error && (
-        <p role="alert" className="mb-4 flex items-center gap-2 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
+        <p role="alert" className="mb-4 flex items-center gap-2 bg-red-50 px-4 py-3 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300">
           <AlertCircle className="h-4 w-4 flex-shrink-0" /> {error}
         </p>
       )}
 
       {shown.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 py-16 text-center text-slate-500 dark:border-slate-700 dark:text-slate-400">
+        <div className="border-2 border-dashed border-slate-900 py-16 text-center text-slate-600 dark:border-slate-500 dark:text-slate-300">
           <Briefcase className="mx-auto mb-3 h-8 w-8 text-slate-300 dark:text-slate-600" />
           No posts here.
         </div>
@@ -115,7 +115,7 @@ const AdminJobs = ({ authHeaders, onUnauthorized }) => {
           {shown.map((job) => {
             const status = statusOf(job);
             return (
-              <li key={job._id} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-start">
+              <li key={job._id} className="flex flex-col gap-4 border-2 border-slate-900 bg-white p-4 dark:border-slate-500 dark:bg-slate-900 sm:flex-row sm:items-start">
                 <CompanyMark name={job.company} logo={job.companyLogo} size="sm" />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
@@ -124,15 +124,15 @@ const AdminJobs = ({ authHeaders, onUnauthorized }) => {
                     </Link>
                     <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${status.tone}`}>{status.label}</span>
                   </div>
-                  <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
+                  <p className="mt-0.5 text-sm text-slate-700 dark:text-slate-300">
                     {job.company}{job.location ? ` · ${job.location}` : ''}
                   </p>
                   <VisaBadges visa={job.visa} className="mt-2" />
-                  <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                  <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
                     <span>
                       {job.poster ? `${job.poster.firstName} ${job.poster.lastName}` : 'Unknown member'}
                       {job.poster?.email && (
-                        <a href={`mailto:${job.poster.email}`} className="ml-1 text-itc-green hover:underline">{job.poster.email}</a>
+                        <a href={`mailto:${job.poster.email}`} className="ml-1 text-itc-basil dark:text-emerald-400 hover:underline">{job.poster.email}</a>
                       )}
                     </span>
                     <span>Posted {formatDate(job.createdAt)}</span>
@@ -150,7 +150,7 @@ const AdminJobs = ({ authHeaders, onUnauthorized }) => {
                       type="button"
                       disabled={busyId === job._id}
                       onClick={() => act(job, 'restore')}
-                      className="flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-1.5 text-sm font-semibold text-slate-600 hover:border-itc-green hover:text-itc-green disabled:opacity-50 dark:border-slate-700 dark:text-slate-300"
+                      className="btn-line btn-small"
                     >
                       <Undo2 className="h-4 w-4" /> Put back
                     </button>
@@ -160,7 +160,7 @@ const AdminJobs = ({ authHeaders, onUnauthorized }) => {
                       confirmLabel="Take down"
                       disabled={busyId === job._id}
                       onConfirm={() => act(job, 'remove')}
-                      className="flex items-center gap-1.5 rounded-full border border-slate-200 px-3.5 py-1.5 text-sm font-semibold text-slate-600 hover:border-itc-red hover:text-itc-red disabled:opacity-50 dark:border-slate-700 dark:text-slate-300"
+                      className="btn-line btn-small"
                     >
                       <EyeOff className="h-4 w-4" /> Take down
                     </ConfirmButton>

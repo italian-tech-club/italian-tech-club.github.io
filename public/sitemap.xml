@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url>
-    <loc>https://italiantechclubnyc.com/</loc>
-    <lastmod>2025-11-30</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>1.0</priority>
-  </url>
+  <url><loc>https://italiantechclubnyc.com/</loc></url>
+  <url><loc>https://italiantechclubnyc.com/events</loc></url>
+  <url><loc>https://italiantechclubnyc.com/community</loc></url>
+  <url><loc>https://italiantechclubnyc.com/partners</loc></url>
+  <url><loc>https://italiantechclubnyc.com/partners/tih</loc></url>
+  <url><loc>https://italiantechclubnyc.com/partners/airicerca-ny</loc></url>
+  <url><loc>https://italiantechclubnyc.com/partners/iic-new-york</loc></url>
+  <url><loc>https://italiantechclubnyc.com/sponsor</loc></url>
+  <url><loc>https://italiantechclubnyc.com/privacy</loc></url>
+  <url><loc>https://italiantechclubnyc.com/terms</loc></url>
 </urlset>
-

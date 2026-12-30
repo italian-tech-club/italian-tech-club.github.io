@@ -52,24 +52,16 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
       whileInView={{ opacity: 1, y: 0 }}
       viewport={{ once: true, margin: '-60px' }}
       transition={{ duration: 0.6, ease: EASE }}
-      className="relative overflow-hidden rounded-2xl bg-slate-950 dark:bg-slate-900 ring-1 ring-slate-800 dark:ring-itc-green/25 shadow-xl shadow-slate-900/20"
+      className="relative overflow-hidden bg-slate-950 text-white"
     >
-      {/* Same dot texture as the hero, so the slab reads as part of the site */}
-      <div className="absolute inset-0 bg-dot-grid text-white/[0.07] pointer-events-none" aria-hidden />
-      <div
-        className="absolute -top-32 -right-24 w-96 h-96 pointer-events-none"
-        style={{ background: 'radial-gradient(circle, rgba(0,146,70,0.22) 0%, rgba(0,146,70,0) 70%)' }}
-        aria-hidden
-      />
-
       <div className="relative p-6 md:p-8">
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
           {/* The cadence leads — it's the whole premise of the series */}
           <span className="flex items-center gap-2.5 text-sm md:text-base font-bold text-white">
-            <Repeat className="w-4 h-4 text-itc-green flex-shrink-0" />
+            <Repeat className="w-4 h-4 text-emerald-400 flex-shrink-0" />
             {describeRecurrence(event.recurrence)}
           </span>
-          <span className="flex items-center gap-1.5 text-xs font-medium text-white/50">
+          <span className="flex items-center gap-1.5 text-xs font-medium text-white/80">
             <Lock className="w-3.5 h-3.5" /> Members only
           </span>
         </div>
@@ -79,7 +71,7 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
               self-start keeps the row height from stretching the slot and cropping
               it: every poster is square and has to stay that way. */}
           {showPoster && (
-            <div className="flex-shrink-0 self-start w-full sm:w-40 md:w-44 aspect-square rounded-xl overflow-hidden ring-1 ring-white/15 bg-slate-900">
+            <div className="flex-shrink-0 self-start w-full sm:w-40 md:w-44 aspect-square overflow-hidden bg-slate-900">
               <img
                 src={event.poster}
                 alt={`${event.title} poster`}
@@ -90,49 +82,47 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
           )}
 
           <div className="min-w-0">
-            <h3 className="text-2xl md:text-4xl font-extrabold tracking-tight text-white">
+            <h3 className="type-poster text-5xl md:text-7xl">
               {event.title}
             </h3>
             {event.subtitle && (
-              <p className="mt-2.5 text-white/60 max-w-xl leading-relaxed">{event.subtitle}</p>
+              <p className="mt-3 text-lg text-white/80 max-w-xl leading-relaxed">{event.subtitle}</p>
             )}
 
             {/* The next date, set large enough to be the second thing you read */}
-            <div className="mt-5 pt-5 border-t border-white/10 flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
-              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.25em] text-itc-green">
-                Next
-              </span>
+            <div className="mt-5 pt-5 border-t-[3px] border-white flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
+              <span className="text-lg font-bold text-[#ffd23f]">Next</span>
               {announced ? (
-                <span className="text-xl md:text-2xl font-extrabold tracking-tight text-white">
+                <span className="text-xl md:text-2xl font-bold text-white">
                   Date announced in the members' WhatsApp chat
                 </span>
               ) : (
                 <>
-                  <span className="text-2xl md:text-3xl font-extrabold tracking-tight text-white">
+                  <span className="text-2xl md:text-3xl font-bold text-white">
                     {formatWeekdayDate(event.date)}
                   </span>
                   {event.time && (
-                    <span className="text-base font-medium text-white/60">{event.time}</span>
+                    <span className="text-base font-medium text-white/80">{event.time}</span>
                   )}
                 </>
               )}
             </div>
 
-            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/70">
+            <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-white/80">
               <span className="flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-white/40 flex-shrink-0" />
+                <MapPin className="w-4 h-4 text-white/80 flex-shrink-0" />
                 {event.location}
               </span>
               {announced && event.time && (
                 <span className="flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-white/40 flex-shrink-0" />
+                  <Clock className="w-4 h-4 text-white/80 flex-shrink-0" />
                   {event.time}
                 </span>
               )}
             </div>
 
             {event.note && (
-              <p className="mt-4 inline-block px-3 py-1.5 rounded-lg text-sm font-medium text-white bg-itc-red/20 ring-1 ring-itc-red/40">
+              <p className="mt-4 inline-block bg-itc-red px-3 py-1.5 font-semibold text-white">
                 {event.note}
               </p>
             )}
@@ -144,7 +134,7 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
                 whileHover={{ y: -2 }}
                 whileTap={{ scale: 0.98 }}
                 transition={hoverSpring}
-                className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold bg-white text-slate-900 hover:bg-itc-green hover:text-white transition-colors"
+                className="mt-5 inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold bg-white text-slate-900 hover:bg-itc-basil hover:text-white transition-colors"
               >
                 <Images className="w-4 h-4" />
                 {photoCount} photos from {nightsWithPhotos.length} {nightsWithPhotos.length === 1 ? 'night' : 'nights'}
@@ -155,10 +145,10 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
       </div>
 
       {/* The cadence ahead: evenly spaced cells, so the rhythm is visible */}
-      <div className="relative flex flex-col md:flex-row md:items-stretch border-t border-white/10 bg-white/[0.03]">
+      <div className="relative flex flex-col md:flex-row md:items-stretch border-t-[3px] border-white">
         {following.length > 0 && (
           <ul className="flex flex-grow divide-x divide-dashed divide-white/15 overflow-x-auto">
-            <li className="flex items-center pl-6 md:pl-8 pr-5 py-4 font-mono text-[11px] uppercase tracking-[0.2em] text-white/35 whitespace-nowrap">
+            <li className="flex items-center pl-6 md:pl-8 pr-5 py-4 font-bold whitespace-nowrap">
               Then
             </li>
             {following.map((occurrence, index) => (
@@ -170,11 +160,11 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
                 transition={{ delay: 0.12 + index * 0.08, duration: 0.45, ease: EASE }}
                 className="flex-1 flex flex-col justify-center items-center px-5 py-4"
               >
-                <span className="font-mono text-sm uppercase tracking-widest text-white/60 whitespace-nowrap">
+                <span className="font-semibold text-white/80 whitespace-nowrap">
                   {formatShortDate(occurrence.date)}
                 </span>
                 {occurrence.isMoved && (
-                  <span className="mt-0.5 text-[10px] uppercase tracking-wider text-itc-red">Moved</span>
+                  <span className="mt-0.5 text-sm font-semibold text-[#ffd23f]">Moved</span>
                 )}
               </motion.li>
             ))}
@@ -183,14 +173,14 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
 
         {announced ? (
           <div className="flex flex-grow flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 md:px-8 py-4">
-            <span className="flex items-center gap-2 text-sm text-white/70">
-              <MessageCircle className="w-4 h-4 text-itc-green flex-shrink-0" />
+            <span className="flex items-center gap-2 text-sm text-white/80">
+              <MessageCircle className="w-4 h-4 text-emerald-400 flex-shrink-0" />
               {isMember ? 'Watch the members\' WhatsApp chat for this month\'s date.' : 'The date goes out in the members\' WhatsApp chat.'}
             </span>
             {!isMember && (
               <Link
                 to="/community/join"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold bg-itc-green text-white hover:bg-white hover:text-slate-900 transition-colors whitespace-nowrap"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full text-sm font-bold bg-itc-basil text-white hover:bg-white hover:text-slate-900 transition-colors whitespace-nowrap"
               >
                 Become a member to join the chat <ArrowRight className="w-4 h-4" />
               </Link>
@@ -203,7 +193,7 @@ const SeriesCard = ({ event, editions = [], following = [], onOpenPhotos }) => {
               onClick={addToCalendar}
               whileHover={{ y: -1 }}
               transition={hoverSpring}
-              className="flex items-center gap-2 text-sm font-medium text-white/60 hover:text-white transition-colors whitespace-nowrap"
+              className="flex items-center gap-2 text-sm font-medium text-white/80 hover:text-white transition-colors whitespace-nowrap"
             >
               <CalendarPlus className="w-4 h-4" />
               Add the series to your calendar

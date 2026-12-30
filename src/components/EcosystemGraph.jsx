@@ -1186,7 +1186,7 @@ const EcosystemGraph = ({
                 key={hub.id}
                 type="button"
                 onClick={() => closeHub(hub.id)}
-                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white/90 py-1.5 pl-3 pr-2 text-xs font-bold text-slate-700 shadow-sm backdrop-blur transition-colors hover:text-itc-red dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-200"
+                className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full border-2 border-slate-900 bg-white py-1.5 pl-3 pr-2 text-xs font-bold text-slate-700   transition-colors hover:text-itc-red dark:border-slate-300 dark:bg-slate-900/90 dark:text-slate-200"
               >
                 {hub.mapLabel || hub.name}
                 <span className="font-semibold text-slate-400">{hub.memberCount}</span>
@@ -1194,14 +1194,14 @@ const EcosystemGraph = ({
               </button>
             ))}
             {openHubs.length > 3 && (
-              <span className="pointer-events-none rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-xs font-bold text-slate-500 shadow-sm backdrop-blur dark:border-slate-700 dark:bg-slate-900/90">
+              <span className="pointer-events-none rounded-full border-2 border-slate-900 bg-white px-3 py-1.5 text-xs font-bold text-slate-500   dark:border-slate-300 dark:bg-slate-900/90">
                 +{openHubs.length - 3}
               </span>
             )}
             <button
               type="button"
               onClick={fit}
-              className="pointer-events-auto rounded-full border border-slate-200 bg-white/90 px-3 py-1.5 text-xs font-bold text-slate-500 shadow-sm backdrop-blur transition-colors hover:text-itc-green dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-400"
+              className="pointer-events-auto rounded-full border-2 border-slate-900 bg-white px-3 py-1.5 text-xs font-bold text-slate-500   transition-colors hover:text-itc-green dark:border-slate-300 dark:bg-slate-900/90 dark:text-slate-400"
             >
               Whole map
             </button>
@@ -1223,7 +1223,7 @@ const EcosystemGraph = ({
             onClick={action}
             title={label}
             aria-label={label}
-            className="rounded-xl border border-slate-200 bg-white/85 p-2.5 text-slate-600 shadow-sm backdrop-blur transition-colors hover:text-itc-green dark:border-slate-700 dark:bg-slate-900/85 dark:text-slate-300"
+            className=" border-2 border-slate-900 bg-white p-2.5 text-slate-600   transition-colors hover:text-itc-green dark:border-slate-300 dark:bg-slate-950 dark:text-slate-300"
           >
             <Icon className="h-4 w-4" />
           </button>

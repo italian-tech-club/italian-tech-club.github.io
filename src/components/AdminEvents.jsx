@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
-  Lock, Plus, Pencil, Trash2, X, LogOut, Loader2, Upload,
+  Plus, Pencil, Trash2, X, LogOut, Loader2, Upload,
   Calendar, MapPin, Clock, Link as LinkIcon, Image as ImageIcon, AlertCircle, CheckCircle2, Repeat, Images,
 } from 'lucide-react';
 import { fileToResizedDataUrl } from '../utils/image';
@@ -15,6 +15,7 @@ import AdminJobs from './AdminJobs';
 import { getAdminSession, setAdminSession, clearAdminSession } from '../lib/adminSession';
 import { getMemberSession, clearMemberSession } from '../lib/memberSession';
 import ConfirmButton from './ConfirmButton';
+import Page from './Page';
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
@@ -85,10 +86,9 @@ const photoCountOf = (event) => event.galleryCount ?? event.gallery?.length ?? 0
 // Vercel caps request bodies at ~4.5MB; leave headroom
 const MAX_PAYLOAD_BYTES = 4 * 1024 * 1024;
 
-const inputClass =
-  'w-full px-4 py-2.5 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-itc-green/50 focus:border-itc-green transition-colors text-sm';
+const inputClass = 'field text-sm';
 
-const labelClass = 'block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1.5';
+const labelClass = 'mb-1.5 block text-sm font-semibold';
 
 const eventToForm = (event, allEvents = []) => ({
   date: event.date || '',
@@ -186,35 +186,28 @@ const LoginGate = ({ error: externalError }) => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950 px-4">
-      <motion.form
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        onSubmit={handleSubmit}
-        className="w-full max-w-sm p-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl"
-      >
-        <div className="w-12 h-12 rounded-full bg-slate-900 dark:bg-white flex items-center justify-center mx-auto mb-6">
-          <Lock className="w-5 h-5 text-white dark:text-slate-900" />
-        </div>
-        <h1 className="text-xl font-bold text-slate-900 dark:text-white text-center mb-1">Admin Panel</h1>
+    <Page links={false} footer={false}>
+      <form onSubmit={handleSubmit} className="mx-auto w-full max-w-md">
+        <h1 className="type-poster text-7xl">Back office</h1>
 
         {sent ? (
-          <div className="text-center">
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-4">
+          <div>
+            <p className="mt-5 text-lg leading-relaxed">
               If <span className="font-medium text-slate-700 dark:text-slate-300">{email}</span> is authorized,
-              a login link is on its way. Check your inbox — the link expires in 15 minutes.
+              a login link is on its way. Check your inbox, the link expires in 15 minutes.
             </p>
           </div>
         ) : (
           <>
-            <p className="text-sm text-slate-500 dark:text-slate-400 text-center mb-6">
-              Enter your admin email to receive a login link
+            <p className="mb-6 mt-5 text-lg">
+              Enter your admin email and we'll send you a login link.
             </p>
 
             <input
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              aria-label="Admin email"
               placeholder="you@example.com"
               autoFocus
               className={inputClass}
@@ -229,14 +222,14 @@ const LoginGate = ({ error: externalError }) => {
             <button
               type="submit"
               disabled={loading || !email}
-              className="w-full mt-6 px-6 py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold hover:bg-itc-green dark:hover:bg-itc-green dark:hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="btn-ink w-full mt-6"
             >
-              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Email Me a Login Link'}
+              {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Email me a login link'}
             </button>
           </>
         )}
-      </motion.form>
-    </div>
+      </form>
+    </Page>
   );
 };
 
@@ -272,7 +265,7 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
     });
 
   return (
-    <div className="md:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+    <div className="md:col-span-2 p-4 border-2 border-slate-900 dark:border-slate-500 bg-white dark:bg-slate-800/50">
       <label className="flex items-start gap-3 cursor-pointer">
         <input
           type="checkbox"
@@ -284,7 +277,7 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
           <span className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
             <Repeat className="w-4 h-4" /> Recurring series
           </span>
-          <span className="block text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+          <span className="block text-xs text-slate-600 dark:text-slate-300 mt-0.5">
             The date above becomes the first gathering; the site always shows the next one.
           </span>
         </span>
@@ -303,14 +296,14 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
                 role="radio"
                 aria-checked={monthly === (value === 'monthly')}
                 onClick={() => patch({ frequency: value })}
-                className={`text-left p-3 rounded-xl border transition-colors ${
+                className={`text-left p-3 border-2 transition-colors ${
                   monthly === (value === 'monthly')
-                    ? 'border-itc-green bg-itc-green/10'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-slate-300'
+                    ? 'border-itc-basil bg-itc-green/10'
+                    : 'border-slate-900 dark:border-slate-500 bg-white dark:bg-slate-900 hover:border-slate-300'
                 }`}
               >
                 <span className="block text-sm font-bold text-slate-900 dark:text-white">{title}</span>
-                <span className="block mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</span>
+                <span className="block mt-0.5 text-xs text-slate-600 dark:text-slate-300">{hint}</span>
               </button>
             ))}
           </div>
@@ -341,14 +334,14 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
           </div>
 
           {monthly ? (
-            <p className="text-xs text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-600 dark:text-slate-300">
               The site shows <span className="font-bold">Once a month</span>, says the date is announced in the members' WhatsApp chat, and points visitors to membership.
             </p>
           ) : (
             <>
             {preview.length > 0 && (
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                <span className="font-bold uppercase tracking-wider">{describeCadence(rule)}</span>
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                <span className="font-bold">{describeCadence(rule)}</span>
                 {' — '}
                 {preview.map((occurrence) => formatShortDate(occurrence.date)).join(' · ')} …
               </p>
@@ -360,13 +353,13 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
                 {recurrence.skipDates.map((date) => (
                   <span
                     key={date}
-                    className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300"
+                    className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-white dark:bg-slate-800 border-2 border-slate-900 dark:border-slate-500 text-slate-700 dark:text-slate-300"
                   >
                     {date}
                     <button
                       type="button"
                       onClick={() => patch({ skipDates: recurrence.skipDates.filter((d) => d !== date) })}
-                      className="text-slate-400 hover:text-itc-red transition-colors"
+                      className="text-slate-600 dark:text-slate-300 hover:text-itc-red transition-colors"
                     >
                       <X className="w-3 h-3" />
                     </button>
@@ -383,12 +376,12 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
                 <button
                   type="button"
                   onClick={addSkipDate}
-                  className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex-shrink-0"
+                  className="px-4 py-2 rounded-full text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex-shrink-0"
                 >
                   Skip
                 </button>
               </div>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">
                 Use the generated date (the one the cadence lands on), not the replacement.
               </p>
             </div>
@@ -397,10 +390,10 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
               <label className={labelClass}>Exceptions ({recurrence.overrides.length})</label>
               <div className="space-y-3">
                 {recurrence.overrides.map((override, index) => (
-                  <div key={index} className="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
+                  <div key={index} className="p-3 bg-white dark:bg-slate-800 border-2 border-slate-900 dark:border-slate-500 space-y-2">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                       <div>
-                        <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Scheduled date</span>
+                        <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Scheduled date</span>
                         <input
                           type="date"
                           value={override.occurrence || ''}
@@ -409,7 +402,7 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
                         />
                       </div>
                       <div>
-                        <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-1">Moved to</span>
+                        <span className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">Moved to</span>
                         <input
                           type="date"
                           value={override.date || ''}
@@ -440,7 +433,7 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
                       className={inputClass}
                     />
                     <div className="flex items-center justify-between">
-                      <label className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                         <input
                           type="checkbox"
                           checked={!!override.cancelled}
@@ -452,7 +445,7 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
                       <button
                         type="button"
                         onClick={() => patch({ overrides: recurrence.overrides.filter((_, i) => i !== index) })}
-                        className="text-xs font-medium text-slate-400 hover:text-itc-red transition-colors"
+                        className="text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-itc-red transition-colors"
                       >
                         Remove
                       </button>
@@ -463,7 +456,7 @@ const RecurrenceFields = ({ recurrence, startDate, onChange }) => {
               <button
                 type="button"
                 onClick={() => patch({ overrides: [...recurrence.overrides, { occurrence: '' }] })}
-                className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                className="mt-3 inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
               >
                 <Plus className="w-4 h-4" /> Add exception
               </button>
@@ -492,11 +485,11 @@ const EditionPicker = ({ slug, candidates, selectedIds, onChange }) => {
     onChange(selected.has(id) ? selectedIds.filter((other) => other !== id) : [...selectedIds, id]);
 
   return (
-    <div className="md:col-span-2 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
+    <div className="md:col-span-2 p-4 border-2 border-slate-900 dark:border-slate-500 bg-white dark:bg-slate-800/50">
       <span className="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
         <Images className="w-4 h-4" /> Nights in this series
       </span>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+      <p className="text-xs text-slate-600 dark:text-slate-300 mt-0.5">
         Their photos become the series&apos; carousel, grouped by night. Each night keeps its own Past Events card.
       </p>
 
@@ -505,7 +498,7 @@ const EditionPicker = ({ slug, candidates, selectedIds, onChange }) => {
       )}
 
       {slug && candidates.length === 0 && (
-        <p className="text-xs text-slate-500 dark:text-slate-400 mt-3">No other events to link yet.</p>
+        <p className="text-xs text-slate-600 dark:text-slate-300 mt-3">No other events to link yet.</p>
       )}
 
       {slug && candidates.length > 0 && (
@@ -517,7 +510,7 @@ const EditionPicker = ({ slug, candidates, selectedIds, onChange }) => {
               return (
                 <label
                   key={event._id}
-                  className="flex items-center gap-3 p-2.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 cursor-pointer hover:border-itc-green/40 transition-colors"
+                  className="flex items-center gap-3 p-2.5 bg-white dark:bg-slate-800 border-2 border-slate-900 dark:border-slate-500 cursor-pointer hover:border-itc-green/40 transition-colors"
                 >
                   <input
                     type="checkbox"
@@ -527,13 +520,13 @@ const EditionPicker = ({ slug, candidates, selectedIds, onChange }) => {
                   />
                   <span className="flex-grow min-w-0">
                     <span className="block text-sm font-medium text-slate-900 dark:text-white truncate">{event.title}</span>
-                    <span className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
                       {event.date}
                       <span className="flex items-center gap-1">
                         <ImageIcon className="w-3 h-3" /> {photos}
                       </span>
                       {otherSeries && (
-                        <span className="font-mono text-[11px] text-itc-red">in {event.series}</span>
+                        <span className="text-[11px] text-itc-red">in {event.series}</span>
                       )}
                     </span>
                   </span>
@@ -541,7 +534,7 @@ const EditionPicker = ({ slug, candidates, selectedIds, onChange }) => {
               );
             })}
           </div>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-2.5">
+          <p className="text-xs text-slate-600 dark:text-slate-300 mt-2.5">
             <span className="font-bold">{selectedIds.length}</span> night{selectedIds.length === 1 ? '' : 's'} linked
             {' · '}
             <span className="font-bold">{photoTotal}</span> photo{photoTotal === 1 ? '' : 's'} in the carousel
@@ -619,7 +612,7 @@ const EventForm = ({ initialForm, saving, error, onSubmit, onCancel, isEdit, ser
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
       onClick={onCancel}
     >
       <motion.form
@@ -627,13 +620,13 @@ const EventForm = ({ initialForm, saving, error, onSubmit, onCancel, isEdit, ser
         animate={{ opacity: 1, y: 0 }}
         onSubmit={handleSubmit}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl"
+        className="w-full max-w-2xl max-h-[calc(100dvh-2rem)] flex flex-col overflow-hidden bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-500"
       >
-        <div className="flex-shrink-0 flex items-center justify-between gap-2 px-5 md:px-8 py-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex-shrink-0 flex items-center justify-between gap-2 px-5 md:px-8 py-4 border-b-2 border-slate-900 dark:border-slate-500">
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">
             {isEdit ? 'Edit ' : 'New '}{isSeries ? 'Series' : 'Event'}
           </h2>
-          <button type="button" onClick={onCancel} className="p-2 text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors">
+          <button type="button" onClick={onCancel} className="p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -676,7 +669,7 @@ const EventForm = ({ initialForm, saving, error, onSubmit, onCancel, isEdit, ser
               <input type="text" value={form.time} onChange={set('time')} placeholder="e.g. 6:30 PM - 8:30 PM" className={inputClass} />
             </div>
             <div>
-              <label className={labelClass}>Registration Link</label>
+              <label className={labelClass}>Registration link</label>
               <input type="url" value={form.link} onChange={set('link')} placeholder="https://..." className={inputClass} />
             </div>
 
@@ -689,12 +682,12 @@ const EventForm = ({ initialForm, saving, error, onSubmit, onCancel, isEdit, ser
                 value={form.series}
                 onChange={(e) => { setSlugTouched(true); setForm((f) => ({ ...f, series: slugifyWhileTyping(e.target.value) })); }}
                 placeholder="e.g. posto-fisso — leave empty for a standalone event"
-                className={`${inputClass} font-mono text-xs`}
+                className={`${inputClass} text-xs`}
               />
               <datalist id="series-slugs">
                 {seriesOptions.map((slug) => <option key={slug} value={slug} />)}
               </datalist>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">
                 {isSeries
                   ? 'The slug that ties this series to its nights. Taken from the title — change it if you like.'
                   : 'Tag a night with the same slug as its series and its poster and photos show up on the series card.'}
@@ -724,12 +717,12 @@ const EventForm = ({ initialForm, saving, error, onSubmit, onCancel, isEdit, ser
                     <img
                       src={form.poster}
                       alt="Poster preview"
-                      className="w-full h-full object-cover rounded-xl border border-slate-200 dark:border-slate-700"
+                      className="w-full h-full object-cover border-2 border-slate-900 dark:border-slate-500"
                     />
                     <button
                       type="button"
                       onClick={() => setForm((f) => ({ ...f, poster: '' }))}
-                      className="absolute -top-2 -right-2 p-1 rounded-full bg-itc-red text-white shadow"
+                      className="absolute -top-2 -right-2 p-1 rounded-full bg-itc-red text-white"
                       title="Remove poster"
                     >
                       <X className="w-3 h-3" />
@@ -737,7 +730,7 @@ const EventForm = ({ initialForm, saving, error, onSubmit, onCancel, isEdit, ser
                   </div>
                 )}
                 <div className="flex-grow space-y-2">
-                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer transition-colors">
+                  <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 cursor-pointer transition-colors">
                     {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                     Upload image
                     <input type="file" accept="image/*" className="hidden" onChange={handlePosterFile} />
@@ -762,19 +755,19 @@ const EventForm = ({ initialForm, saving, error, onSubmit, onCancel, isEdit, ser
                     <img
                       src={src}
                       alt={`Gallery ${idx + 1}`}
-                      className="w-full h-full object-cover rounded-lg border border-slate-200 dark:border-slate-700"
+                      className="w-full h-full object-cover border-2 border-slate-900 dark:border-slate-500"
                     />
                     <button
                       type="button"
                       onClick={() => removeGalleryImage(idx)}
-                      className="absolute -top-2 -right-2 p-1 rounded-full bg-itc-red text-white shadow"
+                      className="absolute -top-2 -right-2 p-1 rounded-full bg-itc-red text-white"
                       title="Remove photo"
                     >
                       <X className="w-3 h-3" />
                     </button>
                   </div>
                 ))}
-                <label className="w-20 h-20 rounded-lg border-2 border-dashed border-slate-300 dark:border-slate-600 flex items-center justify-center text-slate-400 hover:border-itc-green hover:text-itc-green cursor-pointer transition-colors">
+                <label className="w-20 h-20 border-2 border-dashed border-slate-900 dark:border-slate-500 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:border-itc-green hover:text-itc-green cursor-pointer transition-colors">
                   {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
                   <input type="file" accept="image/*" multiple className="hidden" onChange={handleGalleryFiles} />
                 </label>
@@ -786,24 +779,24 @@ const EventForm = ({ initialForm, saving, error, onSubmit, onCancel, isEdit, ser
                   onChange={(e) => setManualPath(e.target.value)}
                   onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addManualPath(); } }}
                   placeholder="…or add a repo path / URL: /images/events/my-event/img1.jpg"
-                  className={`${inputClass} font-mono text-xs`}
+                  className={`${inputClass} text-xs`}
                 />
                 <button
                   type="button"
                   onClick={addManualPath}
-                  className="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex-shrink-0"
+                  className="px-4 py-2 rounded-full text-sm font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors flex-shrink-0"
                 >
                   Add
                 </button>
               </div>
-              <p className="text-xs text-slate-400 dark:text-slate-500 mt-1.5">
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1.5">
                 Uploaded photos are compressed and stored in the database — no repo commit needed.
               </p>
             </div>
           </div>
         </div>
 
-        <div className="flex-shrink-0 px-5 md:px-8 py-4 border-t border-slate-200 dark:border-slate-800">
+        <div className="flex-shrink-0 px-5 md:px-8 py-4 border-t-2 border-slate-900 dark:border-slate-500">
           {error && (
             <p className="flex items-center gap-2 text-sm text-itc-red mb-3">
               <AlertCircle className="w-4 h-4 flex-shrink-0" /> {error}
@@ -814,17 +807,17 @@ const EventForm = ({ initialForm, saving, error, onSubmit, onCancel, isEdit, ser
             <button
               type="button"
               onClick={onCancel}
-              className="px-6 py-2.5 rounded-full text-sm font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+              className="px-6 py-2.5 rounded-full text-sm font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || uploading}
-              className="px-6 py-2.5 rounded-full text-sm font-bold bg-itc-green text-white hover:bg-itc-red transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+              className="btn-ink btn-small"
             >
               {saving && <Loader2 className="w-4 h-4 animate-spin" />}
-              {isEdit ? 'Save Changes' : isSeries ? 'Create Series' : 'Create Event'}
+              {isEdit ? 'Save changes' : isSeries ? 'Create series' : 'Create event'}
             </button>
           </div>
         </div>
@@ -1104,11 +1097,11 @@ const AdminEvents = () => {
 
   if (exchanging) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
-        <div className="flex items-center gap-3 text-slate-500 dark:text-slate-400">
-          <Loader2 className="w-5 h-5 animate-spin" /> Signing you in...
-        </div>
-      </div>
+      <Page links={false} footer={false}>
+        <p className="flex items-center justify-center gap-3 py-20 text-lg">
+          <Loader2 className="h-5 w-5 animate-spin" /> Signing you in...
+        </p>
+      </Page>
     );
   }
 
@@ -1120,64 +1113,45 @@ const AdminEvents = () => {
     events: `${events.length} event${events.length === 1 ? '' : 's'} in the database`,
     applications: 'Gomry membership applications for the New York chapter',
     community: 'Approve new members and email-claim requests',
-    marketing: 'Broadcast email to the contact list — campaigns, audiences and opt-outs',
+    marketing: 'Broadcast email to the contact list: campaigns, audiences and opt-outs',
     inquiries: 'Sponsorship inquiries sent from the website',
     jobs: 'Job board posts. They go live at once; take down any that don\'t belong',
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 transition-colors duration-300">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-          <div>
-            <h1 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white">Admin Panel</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              {SUBTITLES[tab]}
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            {tab === 'events' && (
-              <>
-                <button
-                  onClick={() => { setFormError(''); setEditing(NEW_SERIES); }}
-                  className="px-5 py-2.5 rounded-full text-sm font-bold border border-itc-green/40 text-itc-green hover:bg-itc-green hover:text-white transition-colors flex items-center gap-2"
-                >
-                  <Repeat className="w-4 h-4" /> New Series
-                </button>
-                <button
-                  onClick={() => { setFormError(''); setEditing(NEW_EVENT); }}
-                  className="px-5 py-2.5 rounded-full text-sm font-bold bg-itc-green text-white hover:bg-itc-red transition-colors flex items-center gap-2 shadow-lg shadow-itc-green/20"
-                >
-                  <Plus className="w-4 h-4" /> New Event
-                </button>
-              </>
-            )}
-            <button
-              onClick={handleLogout}
-              title="Sign out"
-              className="p-2.5 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="flex gap-1 p-1 rounded-full bg-slate-100 dark:bg-slate-900 w-fit mb-8">
+    <Page
+      tone="ink"
+      compact
+      links={false}
+      footer={false}
+      title="Back office"
+      lead={SUBTITLES[tab]}
+      actions={(
+        <>
+          {tab === 'events' && (
+            <>
+              <button type="button" onClick={() => { setFormError(''); setEditing(NEW_EVENT); }} className="btn-white">
+                <Plus className="h-4 w-4" /> New event
+              </button>
+              <button type="button" onClick={() => { setFormError(''); setEditing(NEW_SERIES); }} className="btn-line">
+                <Repeat className="h-4 w-4" /> New series
+              </button>
+            </>
+          )}
+          <button type="button" onClick={handleLogout} className="inline-flex min-h-[44px] items-center gap-2 px-3 font-semibold underline-offset-4 hover:underline">
+            <LogOut className="h-4 w-4" /> Sign out
+          </button>
+        </>
+      )}
+    >
+      <div className="mx-auto max-w-5xl">
+        <nav aria-label="Sections" className="mb-10 flex flex-wrap gap-2">
           {[['events', 'Events'], ['applications', 'Applications'], ['community', 'Community'], ['marketing', 'Marketing'], ['jobs', 'Jobs'], ['inquiries', 'Inquiries']].map(([key, label]) => (
-            <button
-              key={key}
-              onClick={() => setTab(key)}
-              className={`px-5 py-2 rounded-full text-sm font-bold transition-colors ${
-                tab === key
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
+            <button key={key} type="button" aria-current={tab === key ? 'page' : undefined} onClick={() => setTab(key)} className={`pick ${tab === key ? 'pick-on' : ''}`}>
               {label}
             </button>
           ))}
-        </div>
+        </nav>
 
         {tab === 'jobs' && (
           <AdminJobs authHeaders={authHeaders} onUnauthorized={handleUnauthorized} />
@@ -1201,54 +1175,54 @@ const AdminEvents = () => {
 
         {tab === 'events' && loading && (
           <div className="flex justify-center py-20">
-            <Loader2 className="w-8 h-8 animate-spin text-slate-400" />
+            <Loader2 className="w-8 h-8 animate-spin text-slate-600 dark:text-slate-300" />
           </div>
         )}
 
         {tab === 'events' && loadError && !loading && (
-          <div className="p-6 rounded-2xl bg-white dark:bg-slate-900 border border-itc-red/30 text-center">
-            <p className="text-slate-600 dark:text-slate-400 mb-4">{loadError}</p>
-            <button onClick={fetchEvents} className="px-5 py-2 rounded-full text-sm font-bold bg-slate-900 dark:bg-white text-white dark:text-slate-900">
+          <div className="p-6 bg-white dark:bg-slate-900 border-2 border-itc-red/30 text-center">
+            <p className="text-slate-700 dark:text-slate-300 mb-4">{loadError}</p>
+            <button onClick={fetchEvents} className="btn-ink btn-small">
               Retry
             </button>
           </div>
         )}
 
         {tab === 'events' && !loading && !loadError && (
-          <div className="space-y-3">
+          <div className="border-t-[3px] border-slate-900 dark:border-slate-300">
             {events.map((event) => (
               <div
                 key={event._id}
-                className="flex flex-col sm:flex-row sm:items-center gap-4 p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-itc-green/30 transition-colors"
+                className="flex flex-col gap-4 border-b-[3px] border-slate-900 py-5 dark:border-slate-300 sm:flex-row sm:items-center"
               >
                 <div className="flex-grow min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                    <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                       {event.type}
                     </span>
-                    <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
                       <Calendar className="w-3 h-3" /> {event.date}
                     </span>
                     {isRecurring(event) && (
-                      <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-itc-green/10 text-itc-green">
+                      <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-itc-green/10 text-itc-basil dark:text-emerald-400">
                         <Repeat className="w-3 h-3" />
                         {describeCadence(event.recurrence)}
                         {nextOccurrence(event) && ` · next ${formatShortDate(nextOccurrence(event).date)}`}
                       </span>
                     )}
                     {event.series && (
-                      <span className="font-mono text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                         {event.series}
                       </span>
                     )}
                     {event.time && (
-                      <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
                         <Clock className="w-3 h-3" /> {event.time}
                       </span>
                     )}
                   </div>
-                  <h3 className="font-bold text-slate-900 dark:text-white truncate">{event.title}</h3>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  <h3 className="truncate text-xl font-bold">{event.title}</h3>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1 text-xs text-slate-600 dark:text-slate-300">
                     <span className="flex items-center gap-1 min-w-0">
                       <MapPin className="w-3 h-3 flex-shrink-0" />
                       <span className="truncate">{event.location}</span>
@@ -1264,7 +1238,7 @@ const AdminEvents = () => {
                   <button
                     onClick={() => startEdit(event)}
                     disabled={editLoadingId === event._id}
-                    className="p-2.5 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-itc-green transition-colors disabled:opacity-50"
+                    className="p-2.5 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-itc-green transition-colors disabled:opacity-50"
                     title="Edit"
                   >
                     {editLoadingId === event._id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Pencil className="w-4 h-4" />}
@@ -1274,7 +1248,7 @@ const AdminEvents = () => {
                     confirmLabel="Yes, delete"
                     onConfirm={() => handleDelete(event)}
                     disabled={deletingId === event._id}
-                    className="p-2.5 rounded-full text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-itc-red transition-colors disabled:opacity-50"
+                    className="p-2.5 rounded-full text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-itc-red transition-colors disabled:opacity-50"
                     title="Delete"
                   >
                     {deletingId === event._id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
@@ -1284,7 +1258,7 @@ const AdminEvents = () => {
             ))}
 
             {events.length === 0 && (
-              <div className="p-10 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-center text-slate-500 dark:text-slate-400">
+              <div className="p-10 bg-white dark:bg-slate-900 border-2 border-slate-900 dark:border-slate-500 text-center text-slate-600 dark:text-slate-300">
                 No events yet. Create the first one!
               </div>
             )}
@@ -1318,13 +1292,14 @@ const AdminEvents = () => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 20 }}
-            className="fixed bottom-6 left-1/2 -translate-x-1/2 px-5 py-3 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-sm font-medium shadow-xl flex items-center gap-2 z-50"
+            role="status"
+            className="btn-ink !fixed bottom-6 left-1/2 z-[60] -translate-x-1/2"
           >
-            <CheckCircle2 className="w-4 h-4 text-itc-green" /> {toast}
+            <CheckCircle2 className="w-4 h-4 text-itc-basil dark:text-emerald-400" /> {toast}
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+    </Page>
   );
 };
 

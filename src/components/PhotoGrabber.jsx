@@ -165,7 +165,7 @@ const PhotoGrabber = ({
         onDrop={onDrop}
         title="Click, then ⌘V to paste the photo — or drag it here from LinkedIn"
         aria-label={`Photo${whose}: click, then paste`}
-        className={`relative w-[76px] h-[76px] rounded-xl overflow-hidden flex items-center justify-center transition-all ${
+        className={`relative w-[76px] h-[76px] overflow-hidden flex items-center justify-center transition-colors ${
           dragging || armed
             ? 'ring-2 ring-itc-green ring-offset-2 ring-offset-white dark:ring-offset-slate-900'
             : 'ring-1 ring-slate-200 dark:ring-slate-700 hover:ring-slate-400 dark:hover:ring-slate-500'
@@ -174,7 +174,7 @@ const PhotoGrabber = ({
         {preview && !previewBroken ? (
           <img src={preview} alt="" onError={() => setPreviewBroken(true)} className="w-full h-full object-cover" />
         ) : (
-          <div className="w-full h-full bg-gradient-to-br from-itc-green to-emerald-700 flex items-center justify-center">
+          <div className="w-full h-full bg-itc-basil flex items-center justify-center">
             <span className="text-white font-bold text-lg">{initials}</span>
           </div>
         )}
@@ -209,18 +209,18 @@ const PhotoGrabber = ({
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Open LinkedIn${whose}`}
-            className="flex items-center gap-1 text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:text-itc-green transition-colors"
+            className="flex items-center gap-1 text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-itc-green transition-colors"
           >
             <Linkedin className="w-3 h-3" /> open
           </a>
         ) : (
-          <span className="text-[10px] text-slate-400">no URL</span>
+          <span className="text-[10px] text-slate-600 dark:text-slate-300">no URL</span>
         )}
         <button
           type="button"
           onClick={() => fileInput.current?.click()}
           aria-label={`Upload a photo file${whose}`}
-          className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:text-itc-green transition-colors"
+          className="text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-itc-green transition-colors"
         >
           file
         </button>
@@ -235,19 +235,19 @@ const PhotoGrabber = ({
           aria-label={`Photo URL${whose}`}
           title="The photo's image address, e.g. https://media.licdn.com/dms/image/…/profile-displayphoto-…"
           disabled={spinning}
-          className="min-w-0 flex-1 px-1 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-[10px] text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-itc-green"
+          className="min-w-0 flex-1 px-1 py-0.5 rounded border-2 border-slate-900 dark:border-slate-500 bg-white dark:bg-slate-900 text-[10px] text-slate-700 dark:text-slate-200 placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-itc-green"
         />
         <button
           type="submit"
           disabled={spinning || !address.trim()}
           aria-label={`Use photo URL${whose}`}
-          className="text-[10px] font-bold text-slate-500 dark:text-slate-400 hover:text-itc-green disabled:opacity-40 transition-colors"
+          className="text-[10px] font-bold text-slate-600 dark:text-slate-300 hover:text-itc-green disabled:opacity-40 transition-colors"
         >
           use
         </button>
       </form>
 
-      {hint && <span className="text-[9px] text-center leading-tight text-slate-400 dark:text-slate-500">{hint}</span>}
+      {hint && <span className="text-[9px] text-center leading-tight text-slate-600 dark:text-slate-400">{hint}</span>}
     </div>
   );
 };
